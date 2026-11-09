@@ -1,6 +1,7 @@
 import { createRootRoute, Outlet, redirect, useRouterState } from '@tanstack/react-router';
 import { AppShell } from '@/components/AppShell';
-import { useSession } from '@/features/auth/session';
+import { isPasswordChangeRequired, useSession } from '@/features/auth/session';
+import { PwaPrompts } from '@/components/PwaPrompts';
 
 /**
  * The root route.
@@ -28,6 +29,13 @@ export const Route = createRootRoute({
     if (useSession.getState().status !== 'authenticated') {
       throw redirect({ to: '/login' });
     }
+
+    // A temporary password is a one-time credential. Until it is replaced, every
+    // clinical screen is blocked: an account created by an administrator must
+    // not remain usable with the password the administrator knows.
+    if (isPasswordChangeRequired() && location.pathname !== '/change-password') {
+      throw redirect({ to: '/change-password' });
+    }
   },
   component: RootLayout,
 });
@@ -39,14 +47,22 @@ function RootLayout() {
   // full of clinical navigation next to either one invites clicking things that
   // require a session the viewer does not have.
   if (pathname === '/login' || pathname.startsWith('/r/')) {
-    return <Outlet />;
+    return (
+      <>
+        <Outlet />
+        <PwaPrompts />
+      </>
+    );
   }
 
   return (
-    <AppShell>
-      {/* Renders the matched child route. Every route file exports `Route`,
-          and router.tsx assembles them into the tree. */}
-      <Outlet />
-    </AppShell>
+    <>
+      <AppShell>
+        {/* Renders the matched child route. Every route file exports `Route`,
+            and router.tsx assembles them into the tree. */}
+        <Outlet />
+      </AppShell>
+      <PwaPrompts />
+    </>
   );
 }

@@ -445,6 +445,11 @@ export interface SessionRow {
   /** ISO-8601. When this device last successfully authenticated online. */
   lastOnlineAuthAt: string;
   sessionId: string;
+  /**
+   * True when the account still holds an administrator-issued temporary
+   * password. Persisted so a reload cannot bypass the forced change.
+   */
+  mustChangePassword: boolean;
 }
 
 /**

@@ -5,8 +5,12 @@
 # Uses PLAIN ENVIRONMENT VARIABLES via --env-vars-file. No Secret Manager.
 #
 # Usage:
-#   PROJECT_ID=my-project ./deploy.sh
+#   PROJECT_ID=my-project PROD_WEB_ORIGIN=https://your-app.pages.dev ./deploy.sh
 # or hard-code PROJECT_ID below.
+#
+# PROD_WEB_ORIGIN is optional when .env.production already has a deployed origin:
+# in that case the existing ALLOWED_ORIGINS value is preserved. Without either,
+# only the loopback development origins are allowed.
 #
 set -euo pipefail
 
@@ -192,15 +196,33 @@ echo
 # ─────────────────────────────────────────────────────────────────────
 echo ">> writing $ENV_PROD"
 
+# Preserve the deployed web origin before regenerating the file. The local .env
+# only lists loopback origins; overwriting production CORS with those would make
+# every browser request from the Pages deployment fail the preflight.
+EXISTING_ALLOWED_ORIGINS=""
+if [ -f "$ENV_PROD" ]; then
+  EXISTING_ALLOWED_ORIGINS="$(grep -E '^ALLOWED_ORIGINS=' "$ENV_PROD" | tail -n1 | cut -d= -f2- | sed 's/^"//; s/"$//')"
+fi
+
 grep -v '^MIGRATION_DATABASE_URL=' "$ENV_FILE" > "$ENV_PROD"
+
+if [ -n "${PROD_WEB_ORIGIN:-}" ]; then
+  PROD_ALLOWED_ORIGINS="${PROD_WEB_ORIGIN},http://localhost:5173"
+elif [ -n "$EXISTING_ALLOWED_ORIGINS" ]; then
+  PROD_ALLOWED_ORIGINS="$EXISTING_ALLOWED_ORIGINS"
+else
+  PROD_ALLOWED_ORIGINS="http://localhost:5173"
+fi
 
 sed -i \
   -e 's|^APP_ENV=.*|APP_ENV=production|' \
   -e 's|^LOG_LEVEL=.*|LOG_LEVEL=info|' \
   -e 's|^PORT=.*|PORT=8080|' \
   -e 's|^TRUST_PROXY=.*|TRUST_PROXY=true|' \
-  -e 's|^ALLOWED_ORIGINS=.*|ALLOWED_ORIGINS=http://localhost:5173|' \
+  -e "s|^ALLOWED_ORIGINS=.*|ALLOWED_ORIGINS=${PROD_ALLOWED_ORIGINS}|" \
   "$ENV_PROD"
+
+echo "   allowed web origins: $PROD_ALLOWED_ORIGINS"
 
 # These keys have no production meaning; make sure they did not survive.
 if grep -q '^MIGRATION_DATABASE_URL=' "$ENV_PROD"; then

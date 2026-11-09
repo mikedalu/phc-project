@@ -54,3 +54,16 @@ export async function createUser(input: NewUser): Promise<AdminUser> {
   const { data } = await apiPost<{ user: AdminUser }>('/admin/users', input);
   return data.user;
 }
+
+/**
+ * Replaces another staff member's password with a temporary one.
+ *
+ * The server marks the account `mustChangePassword` and revokes every existing
+ * session, so the administrator cannot keep using the value they just set.
+ */
+export async function resetUserPassword(id: string, password: string): Promise<AdminUser> {
+  const { data } = await apiPost<{ user: AdminUser }>(`/admin/users/${id}/reset-password`, {
+    password,
+  });
+  return data.user;
+}

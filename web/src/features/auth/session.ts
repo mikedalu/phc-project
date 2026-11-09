@@ -118,6 +118,7 @@ async function persistSession(result: authApi.LoginResult): Promise<void> {
     offlineGraceExpiresAt: result.offlineGraceExpiresAt,
     lastOnlineAuthAt: nowIso(),
     sessionId: result.sessionId,
+    mustChangePassword: result.user.mustChangePassword,
   };
 
   await db.session.put(row);
@@ -157,6 +158,8 @@ export async function hydrateSession(): Promise<void> {
     refreshToken: row.refreshToken,
     offlineGraceExpiresAt: row.offlineGraceExpiresAt,
     lastOnlineAuthAt: row.lastOnlineAuthAt,
+    // Older session rows predate this field; treat absence as "no change due".
+    mustChangePassword: row.mustChangePassword ?? false,
   });
 }
 
@@ -213,19 +216,29 @@ export async function signIn(input: { staffNumber: string; password: string }): 
 
   // Enrol for offline sign-in. This is the ONLY moment the plaintext password is
   // available, so it is the only moment a verifier can be derived.
-  try {
-    await enrolOfflineCredential({
-      userId: data.user.id,
-      staffNumber: data.user.staffNumber,
-      displayName: `${data.user.firstName} ${data.user.lastName}`.trim(),
-      roles: data.user.roles,
-      offlineGraceExpiresAt: data.offlineGraceExpiresAt,
-      password: input.password,
-    });
-  } catch (error) {
-    // Same reasoning as above: the user is signed in, and a missing verifier only
-    // means the NEXT sign-in cannot be done offline.
-    console.warn('Offline credential enrolment failed.', error);
+  //
+  // A temporary password is deliberately NOT enrolled: offline sign-in cannot
+  // reach the server to change it, so enrolling would create a credential that
+  // bypasses the forced change on every later offline start. Any verifier left
+  // over from an earlier sign-in is removed for the same reason. The
+  // change-password screen enrols the replacement password once it has been set.
+  if (data.user.mustChangePassword) {
+    await db.localCredentials.delete('local');
+  } else {
+    try {
+      await enrolOfflineCredential({
+        userId: data.user.id,
+        staffNumber: data.user.staffNumber,
+        displayName: `${data.user.firstName} ${data.user.lastName}`.trim(),
+        roles: data.user.roles,
+        offlineGraceExpiresAt: data.offlineGraceExpiresAt,
+        password: input.password,
+      });
+    } catch (error) {
+      // Same reasoning as above: the user is signed in, and a missing verifier only
+      // means the NEXT sign-in cannot be done offline.
+      console.warn('Offline credential enrolment failed.', error);
+    }
   }
 }
 
@@ -286,6 +299,9 @@ export async function signInOffline(input: {
     offlineGraceExpiresAt: credential.offlineGraceExpiresAt,
     lastOnlineAuthAt: credential.lastOnlineAuthAt,
     sessionId: '',
+    // Offline credentials are only issued after a temporary password has been
+    // replaced, so an offline session never carries a forced change.
+    mustChangePassword: false,
   };
 
   await db.session.put(row);
@@ -362,8 +378,29 @@ async function doRefresh(): Promise<RefreshOutcome> {
 }
 
 /** The user changed a temporary password; stop prompting on this device. */
-export function markPasswordChanged(): void {
+export async function markPasswordChanged(): Promise<void> {
+  const row = await db.session.get('current');
+  if (row) {
+    await db.session.put({ ...row, mustChangePassword: false });
+  }
   useSession.setState({ mustChangePassword: false });
+}
+
+/**
+ * True when the app must block navigation until the password is changed.
+ *
+ * Demo accounts are exempt in development only. The seeded accounts exist so an
+ * examiner can switch roles without editing the database; forcing eight password
+ * changes would break that. In production the same accounts are not exempt —
+ * handover removes them entirely, and any that remain must not keep a published
+ * password.
+ */
+export function isPasswordChangeRequired(): boolean {
+  const { mustChangePassword, user } = useSession.getState();
+  if (!mustChangePassword) return false;
+
+  const isDemo = user?.staffNumber.toUpperCase().startsWith('DEMO/') ?? false;
+  return !(isDemo && import.meta.env.DEV);
 }
 
 /**
@@ -432,8 +469,16 @@ export async function revalidateSession(): Promise<void> {
       roles: data.roles,
       offlineGraceExpiresAt: data.offlineGraceExpiresAt,
       lastOnlineAuthAt: nowIso(),
+      mustChangePassword: data.user.mustChangePassword,
     };
     await db.session.put(updated);
+
+    // A password reset performed elsewhere must invalidate this device's
+    // offline verifier too; otherwise it could keep starting offline sessions
+    // with the old password.
+    if (data.user.mustChangePassword) {
+      await db.localCredentials.delete('local');
+    }
 
     useSession.setState({
       user: toSnapshot(updated),

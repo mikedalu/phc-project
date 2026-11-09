@@ -183,6 +183,68 @@ func (s *Users) UpdateUser(ctx context.Context, in UpdateUserInput) (*domain.Use
 	return updated, nil
 }
 
+// ResetPasswordInput is an administrator-issued temporary password.
+type ResetPasswordInput struct {
+	ActorID     uuid.UUID
+	UserID      uuid.UUID
+	NewPassword string
+}
+
+// ResetPassword replaces another staff member's password with a temporary one.
+//
+// The password is temporary by construction: the account is marked
+// `must_change_password`, so the administrator who set it cannot keep using it as
+// a shared credential. Every existing session is revoked in the same
+// transaction, because a reset is usually a response to a suspected compromise
+// or a forgotten password and a surviving session would defeat both.
+func (s *Users) ResetPassword(ctx context.Context, in ResetPasswordInput) (*domain.User, error) {
+	if _, err := s.requireAdmin(ctx, in.ActorID); err != nil {
+		return nil, err
+	}
+
+	// Self-service is the correct path for your own account: it verifies the
+	// current password and keeps this workstation signed in. An admin reset
+	// would revoke every session, including the one making the request.
+	if in.UserID == in.ActorID {
+		return nil, domain.Public(domain.ErrValidation,
+			"Use Change password to reset your own password.")
+	}
+
+	if len(in.NewPassword) < MinimumTemporaryPasswordLen {
+		return nil, domain.NewValidationf("password", "too_short",
+			"at least %d characters", MinimumTemporaryPasswordLen)
+	}
+
+	target, err := s.users.FindByID(ctx, s.pool, in.UserID)
+	if err != nil {
+		return nil, err
+	}
+
+	hash, err := password.Hash(in.NewPassword, password.DefaultParams)
+	if err != nil {
+		return nil, fmt.Errorf("hash password: %w", err)
+	}
+
+	if err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := s.users.ResetPasswordHash(ctx, tx, target.ID, hash, in.ActorID); err != nil {
+			return err
+		}
+		if _, err := s.tokens.RevokeAllForUser(ctx, tx, target.ID, domain.RevokeAdmin); err != nil {
+			return err
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+
+	log.Info().
+		Str("actor_id", in.ActorID.String()).
+		Str("user_id", target.ID.String()).
+		Msg("staff password reset by administrator")
+
+	return s.users.FindByID(ctx, s.pool, target.ID)
+}
+
 // requireAdmin re-checks the actor against the DATABASE.
 //
 // The route middleware already gated on the token's role, but that role can be

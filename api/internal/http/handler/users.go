@@ -142,6 +142,43 @@ func (h *Users) Update(c *gin.Context) {
 	httpx.OK(c, gin.H{"user": toAdminUserDTO(updated)})
 }
 
+type resetPasswordRequest struct {
+	Password string `json:"password"`
+}
+
+// ResetPassword handles POST /api/v1/admin/users/:id/reset-password.
+func (h *Users) ResetPassword(c *gin.Context) {
+	actor, ok := middleware.ActorFrom(c)
+	if !ok {
+		httpx.Unauthorized(c, "UNAUTHENTICATED", "Authentication required.")
+		return
+	}
+
+	targetID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		httpx.BadRequest(c, "VALIDATION_FAILED", "User id must be a UUID.", nil)
+		return
+	}
+
+	var req resetPasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.BadRequest(c, "MALFORMED_REQUEST", "Request body must be valid JSON.", nil)
+		return
+	}
+
+	updated, err := h.svc.ResetPassword(c.Request.Context(), service.ResetPasswordInput{
+		ActorID:     actor.UserID,
+		UserID:      targetID,
+		NewPassword: req.Password,
+	})
+	if err != nil {
+		httpx.Error(c, err)
+		return
+	}
+
+	httpx.OK(c, gin.H{"user": toAdminUserDTO(updated)})
+}
+
 type createUserRequest struct {
 	StaffNumber string `json:"staffNumber"`
 	FirstName   string `json:"firstName"`

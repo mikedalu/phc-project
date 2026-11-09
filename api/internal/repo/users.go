@@ -228,6 +228,30 @@ func (r *Users) UpdatePasswordHash(ctx context.Context, q Querier, userID uuid.U
 	return nil
 }
 
+// ResetPasswordHash sets an administrator-chosen temporary password.
+//
+// Unlike UpdatePasswordHash this sets `must_change_password = true`, because the
+// administrator now knows the credential and the account holder must replace it.
+// It also clears the lockout counters: an administrator resetting a password is
+// often doing it precisely because the account is locked out.
+func (r *Users) ResetPasswordHash(ctx context.Context, q Querier, userID uuid.UUID, hash string, actorID uuid.UUID) error {
+	const sql = `
+        UPDATE users
+           SET password_hash = $2,
+               password_changed_at = now(),
+               must_change_password = true,
+               failed_login_count = 0,
+               locked_until = NULL,
+               updated_by = $3,
+               updated_at = now()
+         WHERE id = $1 AND deleted_at IS NULL`
+
+	if _, err := q.Exec(ctx, sql, userID, hash, actorID); err != nil {
+		return fmt.Errorf("reset password hash: %w", err)
+	}
+	return nil
+}
+
 // List returns every visible user with their ACTIVE roles, ordered by staff
 // number so the admin table is stable between refreshes.
 //

@@ -134,6 +134,7 @@ func TestAdminRoutesRejectANonAdmin(t *testing.T) {
 	adminRoutes := []struct{ method, path string }{
 		{http.MethodGet, "/api/v1/admin/users"},
 		{http.MethodPatch, "/api/v1/admin/users/" + uuid.NewString()},
+		{http.MethodPost, "/api/v1/admin/users/" + uuid.NewString() + "/reset-password"},
 		{http.MethodPost, "/api/v1/admin/devices/" + uuid.NewString() + "/revoke"},
 	}
 

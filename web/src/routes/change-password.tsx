@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/ui/form-field';
 import { changePassword } from '@/features/auth/api';
-import { markPasswordChanged } from '@/features/auth/session';
+import { markPasswordChanged, useSession } from '@/features/auth/session';
+import { enrolOfflineCredential } from '@/features/auth/offlineCredentials';
 import { humanError } from '@/lib/errors';
 
 /**
@@ -25,6 +26,7 @@ export const Route = createRoute({
 
 function ChangePasswordPage() {
   const navigate = useNavigate();
+  const mustChangePassword = useSession((s) => s.mustChangePassword);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -47,7 +49,29 @@ function ChangePasswordPage() {
     setBusy(true);
     try {
       await changePassword({ currentPassword: current, newPassword: next });
-      markPasswordChanged();
+      await markPasswordChanged();
+
+      // The temporary password was deliberately never enrolled for offline
+      // sign-in. Now that the account has a password of its own, create the
+      // device verifier so the next shift can start without a network.
+      const session = useSession.getState();
+      if (session.user && session.offlineGraceExpiresAt) {
+        try {
+          await enrolOfflineCredential({
+            userId: session.user.userId,
+            staffNumber: session.user.staffNumber,
+            displayName: session.user.displayName,
+            roles: session.user.roles,
+            offlineGraceExpiresAt: session.offlineGraceExpiresAt,
+            password: next,
+          });
+        } catch (error) {
+          // Not fatal: the password has changed and the session is valid. The
+          // user can enrol at the next online sign-in.
+          console.warn('Offline credential enrolment failed.', error);
+        }
+      }
+
       toast.success('Password changed. Other devices were signed out.');
       await navigate({ to: '/' });
     } catch (err) {
@@ -65,10 +89,24 @@ function ChangePasswordPage() {
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-text">Change password</h1>
         <p className="mt-1 text-sm text-text-muted">
-          The current workstation stays signed in. Every other session on this account is signed
-          out.
+          {mustChangePassword
+            ? 'Your administrator set a temporary password. Choose your own password to continue.'
+            : 'The current workstation stays signed in. Every other session on this account is signed out.'}
         </p>
       </header>
+
+      {mustChangePassword ? (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-soft p-3 text-sm text-warning-fg"
+        >
+          <KeyRound aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>
+            This step is required before you can open clinical screens. Use the temporary password
+            as the current password.
+          </span>
+        </div>
+      ) : null}
 
       <form
         onSubmit={(event) => void submit(event)}
@@ -124,14 +162,16 @@ function ChangePasswordPage() {
             {busy ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : null}
             Change password
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => void navigate({ to: '/' })}
-            disabled={busy}
-          >
-            Cancel
-          </Button>
+          {mustChangePassword ? null : (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => void navigate({ to: '/' })}
+              disabled={busy}
+            >
+              Cancel
+            </Button>
+          )}
         </div>
       </form>
     </div>

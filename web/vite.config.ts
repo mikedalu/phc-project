@@ -29,6 +29,10 @@ export default defineConfig({
       // running app out from under a nurse mid-form. Let the user choose when
       // to reload.
       registerType: 'prompt',
+      // The app registers through `virtual:pwa-register/react` in PwaPrompts so
+      // it can show the install/update UI. Leaving the plugin's automatic
+      // injection on would register the same worker twice.
+      injectRegister: false,
       manifest: {
         name: 'Spring Care Hospital — Clinical Records',
         short_name: 'Spring Care',

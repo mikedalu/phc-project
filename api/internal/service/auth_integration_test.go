@@ -76,6 +76,7 @@ func newAuthFixture(t *testing.T, pool *pgxpool.Pool) (*service.Auth, uuid.UUID)
 	// account behind on EVERY run — which is how the admin staff list grew six
 	// junk rows before anyone noticed.
 	for _, stmt := range []string{
+		`DELETE FROM sync_change_log WHERE row_id = $1 OR changed_by = $1`,
 		`DELETE FROM refresh_tokens WHERE user_id = $1`,
 		`DELETE FROM devices WHERE registered_by = $1`,
 		`DELETE FROM user_roles WHERE user_id = $1`,
@@ -114,6 +115,7 @@ func newAuthFixture(t *testing.T, pool *pgxpool.Pool) (*service.Auth, uuid.UUID)
 	t.Cleanup(func() {
 		cleanupCtx := context.Background()
 		for _, stmt := range []string{
+			`DELETE FROM sync_change_log WHERE row_id = $1 OR changed_by = $1`,
 			`DELETE FROM refresh_tokens WHERE user_id = $1`,
 			`DELETE FROM devices WHERE registered_by = $1`,
 			`DELETE FROM user_roles WHERE user_id = $1`,

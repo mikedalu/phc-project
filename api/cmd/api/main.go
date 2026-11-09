@@ -478,6 +478,7 @@ func buildRouter(
 		admin.POST("/users", userHandler.Create)
 		admin.GET("/activity", syncHandler.Activity)
 		admin.PATCH("/users/:id", userHandler.Update)
+		admin.POST("/users/:id/reset-password", userHandler.ResetPassword)
 	}
 
 	// ─── sync ──────────────────────────────────────────────────────

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createRoute, redirect } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
-import { AlertTriangle, Loader2, ShieldCheck, UserPlus, UserX, X } from 'lucide-react';
+import { AlertTriangle, KeyRound, Loader2, ShieldCheck, UserPlus, UserX, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Route as rootRoute } from '@/routes/__root';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,13 @@ import { cn } from '@/lib/cn';
 import { ApiError } from '@/lib/api';
 import { useSession } from '@/features/auth/session';
 import { ALL_ROLES, roleLabel } from '@/features/auth/roles';
-import { createUser, listUsers, updateUser, type AdminUser } from '@/features/users/api';
+import {
+  createUser,
+  listUsers,
+  resetUserPassword,
+  updateUser,
+  type AdminUser,
+} from '@/features/users/api';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/ui/form-field';
 
@@ -51,6 +57,7 @@ function AdminUsersPage() {
   const myId = useSession((s) => s.user?.userId ?? '');
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [resetting, setResetting] = useState<AdminUser | null>(null);
 
   const { data: users, isPending, isError, error, refetch } = useQuery({
     queryKey: usersKey,
@@ -106,6 +113,17 @@ function AdminUsersPage() {
         />
       ) : null}
 
+      {resetting ? (
+        <ResetPasswordForm
+          user={resetting}
+          onCancel={() => setResetting(null)}
+          onReset={() => {
+            setResetting(null);
+            void queryClient.invalidateQueries({ queryKey: usersKey });
+          }}
+        />
+      ) : null}
+
       {isError ? (
         <div
           role="alert"
@@ -152,6 +170,7 @@ function AdminUsersPage() {
                 isSelf={user.id === myId}
                 busy={pendingId === user.id}
                 onChange={(patch) => mutation.mutate({ id: user.id, patch })}
+                onReset={() => setResetting(user)}
               />
             ))}
 
@@ -179,9 +198,10 @@ interface UserRowProps {
   isSelf: boolean;
   busy: boolean;
   onChange: (patch: Parameters<typeof updateUser>[1]) => void;
+  onReset: () => void;
 }
 
-function UserRow({ user, isSelf, busy, onChange }: UserRowProps) {
+function UserRow({ user, isSelf, busy, onChange, onReset }: UserRowProps) {
   const missingRoles = ALL_ROLES.filter((role) => !user.roles.includes(role));
   const name = `${user.firstName} ${user.lastName}`.trim();
 
@@ -286,22 +306,34 @@ function UserRow({ user, isSelf, busy, onChange }: UserRowProps) {
         {isSelf ? (
           <span className="text-xs text-text-muted">Managed by another admin</span>
         ) : (
-          <Button
-            variant={user.isActive ? 'secondary' : 'primary'}
-            size="sm"
-            disabled={busy}
-            onClick={() =>
-              onChange({
-                isActive: !user.isActive,
-                reason: user.isActive
-                  ? 'account disabled by administrator'
-                  : 'account re-enabled by administrator',
-              })
-            }
-          >
-            {busy ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : null}
-            {user.isActive ? 'Disable' : 'Enable'}
-          </Button>
+          <div className="flex flex-wrap justify-end gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={onReset}
+              title={`Reset ${name}'s password`}
+            >
+              <KeyRound aria-hidden="true" className="size-3.5" />
+              Reset password
+            </Button>
+            <Button
+              variant={user.isActive ? 'secondary' : 'primary'}
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                onChange({
+                  isActive: !user.isActive,
+                  reason: user.isActive
+                    ? 'account disabled by administrator'
+                    : 'account re-enabled by administrator',
+                })
+              }
+            >
+              {busy ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : null}
+              {user.isActive ? 'Disable' : 'Enable'}
+            </Button>
+          </div>
         )}
       </td>
     </tr>
@@ -415,6 +447,91 @@ function AddStaffForm({ onCancel, onCreated }: { onCancel: () => void; onCreated
           Create account
         </Button>
         <Button size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Administrators issue a temporary password for someone who cannot sign in.
+ *
+ * The value is shown once. It is marked `mustChangePassword` on the server and
+ * every existing session is revoked, so the administrator cannot keep a working
+ * credential for a colleague.
+ */
+function ResetPasswordForm({
+  user,
+  onCancel,
+  onReset,
+}: {
+  user: AdminUser;
+  onCancel: () => void;
+  onReset: () => void;
+}) {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const name = `${user.firstName} ${user.lastName}`.trim();
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await resetUserPassword(user.id, password);
+      toast.success(
+        `${name}'s password was reset. Temporary password: ${password} — they must change it at their next sign-in.`,
+        { duration: 15000 },
+      );
+      onReset();
+    } catch (cause) {
+      setError(friendlyError(cause));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="rounded-md border border-border bg-surface p-4">
+      <h2 className="text-sm font-medium text-text">Reset password for {name}</h2>
+      <p className="mt-1 text-xs text-text-muted">
+        This signs them out everywhere and clears any lockout. They will be required to choose a
+        new password before opening clinical screens.
+      </p>
+
+      {error ? (
+        <p
+          role="alert"
+          className="mt-3 rounded-sm border border-danger/30 bg-danger-soft p-2 text-sm text-danger-fg"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      <div className="mt-3 max-w-sm">
+        <FormField label="Temporary password" required hint="At least 10 characters">
+          {(field) => (
+            <Input
+              id={field.id}
+              type="text"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="They change this at next sign-in"
+            />
+          )}
+        </FormField>
+      </div>
+
+      <div className="mt-3 flex gap-2">
+        <Button
+          size="sm"
+          onClick={() => void submit()}
+          disabled={busy || password.length < 10}
+        >
+          {busy ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : null}
+          Reset password
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
       </div>
