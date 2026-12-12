@@ -67,8 +67,16 @@ type lwwApplier struct {
 	// constraint — and so the age/DOB rules apply to the SYNC path too, not
 	// only to the REST path.
 	normalize func(map[string]any) error
-	sync      *repo.Sync
-	now       func() time.Time
+	// afterApply runs inside the same transaction after a successful write.
+	//
+	// It exists for CROSS-TABLE side effects the column map cannot express. The
+	// one that matters today: an invoice arriving as 'paid' through sync must
+	// release the prescriptions billed on it, exactly as the REST payment path
+	// does. Without it an offline cashier's payment syncs while the pharmacy is
+	// still told the drugs are unpaid.
+	afterApply func(ctx context.Context, tx pgx.Tx, in applyContext) error
+	sync       *repo.Sync
+	now        func() time.Time
 }
 
 func (a *lwwApplier) apply(ctx context.Context, tx pgx.Tx, in applyContext) (applyOutcome, error) {
@@ -206,6 +214,12 @@ func (a *lwwApplier) applyUpsert(ctx context.Context, tx pgx.Tx, in applyContext
 		return applyOutcome{}, err
 	}
 
+	if a.afterApply != nil {
+		if err := a.afterApply(ctx, tx, in); err != nil {
+			return applyOutcome{}, err
+		}
+	}
+
 	if concurrent {
 		return applyOutcome{
 			status: domain.OpConflictLWW, serverRev: rev,
@@ -294,6 +308,12 @@ func (a *lwwApplier) insert(
 		DeviceRecordedAt: in.op.DeviceRecordedAt,
 	}); err != nil {
 		return applyOutcome{}, err
+	}
+
+	if a.afterApply != nil {
+		if err := a.afterApply(ctx, tx, in); err != nil {
+			return applyOutcome{}, err
+		}
 	}
 
 	return applyOutcome{status: domain.OpApplied, serverRev: rev}, nil

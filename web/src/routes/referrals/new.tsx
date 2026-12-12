@@ -54,9 +54,17 @@ function NewReferralPage() {
 
   useEffect(() => {
     if (!token || !canvasRef.current) return;
+    // Encode the FULL URL, not the bare token.
+    //
+    // The QR is scanned by a phone camera, which treats its contents as either a
+    // link to open or plain text to search for. A raw base64 token is the second
+    // — scanning it shows a string and opens nothing, so the receiving facility
+    // never reaches the referral note. The URL is what makes the scan land on
+    // `/r/<token>` and render the patient's referral.
+    const url = `${window.location.origin}/r/${token}`;
     // Wide margin and high error correction: this gets printed on a cheap
     // printer and read through a phone camera in poor light.
-    void QRCode.toCanvas(canvasRef.current, token, {
+    void QRCode.toCanvas(canvasRef.current, url, {
       width: 280,
       margin: 2,
       errorCorrectionLevel: 'M',

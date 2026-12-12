@@ -1,7 +1,7 @@
 import { db } from '@/db';
 import { apiGet } from '@/lib/api';
 import { setEngineState } from './status';
-import { pushOnce } from './pusher';
+import { pushOnce, recoverInflight } from './pusher';
 import { applySnapshotRows, pullOnce } from './puller';
 import { SYNCED_TABLES } from './tables';
 
@@ -241,5 +241,10 @@ export function startSync(): void {
     if (navigator.onLine) void runSync();
   }, POLL_INTERVAL_MS);
 
-  requestSync(1_000);
+  // Anything left `inflight` by a tab that was closed or reloaded mid-push is
+  // returned to the queue BEFORE the first drain. Without this the rows sit in
+  // the outbox for ever and never sync, even once the device is back online.
+  void recoverInflight()
+    .catch(() => 0)
+    .finally(() => requestSync(1_000));
 }

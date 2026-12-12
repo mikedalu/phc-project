@@ -168,6 +168,29 @@ func NewSync(pool *pgxpool.Pool, maxBatch int) *Sync {
 			insertOnly: invoiceInsertOnly,
 			sync:       s.sync,
 			now:        s.now,
+			// A settled invoice releases the prescriptions billed on it. This is
+			// the sync twin of Billing.RecordPayment's call, so a payment taken
+			// OFFLINE produces the same pharmacy state as one taken online —
+			// including when the cashier's device never held the prescription
+			// row that needs releasing.
+			afterApply: func(ctx context.Context, tx pgx.Tx, in applyContext) error {
+				if status, _ := in.op.Payload["status"].(string); status != "paid" {
+					return nil
+				}
+				// Trust the MONEY, not the label: only release the prescriptions
+				// when the invoice is genuinely settled on this server. The
+				// allocations were applied before this invoice operation, so the
+				// derived balance is the same one Billing.RecordPayment uses.
+				balance, err := repo.NewBilling().InvoiceBalance(ctx, tx, in.rowID)
+				if err != nil {
+					return err
+				}
+				if balance.BalanceMinor > 0 {
+					return nil
+				}
+				return repo.NewConsultation().
+					MarkPrescriptionsPaidForInvoice(ctx, tx, in.rowID, in.userID)
+			},
 		},
 		"charges": &lwwApplier{
 			table:   "charges",

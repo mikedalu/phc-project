@@ -1,6 +1,6 @@
 import { db } from '@/db';
-import { localWrite, localWriteMany } from '@/db/write';
-import { newId, type AllocationRow, type InvoiceRow, type PaymentRow } from '@/db/types';
+import { localWriteMany, type WriteItem } from '@/db/write';
+import { newId, type AllocationRow, type InvoiceRow, type PaymentRow, type PrescriptionRow } from '@/db/types';
 import { useSession } from '@/features/auth/session';
 import { nextNumber } from '@/features/patients/number';
 
@@ -131,10 +131,43 @@ export async function takePayment(input: TakePaymentInput): Promise<PaymentRow> 
 
   // The status label is derived, but storing it keeps list rendering cheap and
   // matches the server's own denormalisation of the label (not the balance).
+  //
+  // A settled invoice RELEASES the prescriptions billed on it. This is the local
+  // twin of the server's `MarkPrescriptionsPaidForInvoice`: without it a
+  // prescription created on this device stays `pending_payment` for ever, so the
+  // pharmacy queue never offers it for dispensing — the payment has synced, but
+  // the work it was supposed to unblock silently has not changed. Written in the
+  // same `localWriteMany` as the invoice label so the bill and what it releases
+  // can never disagree.
   const after = outstanding - input.amountMinor;
   const status: InvoiceRow['status'] = after <= 0 ? 'paid' : 'partially_paid';
+
+  const followUps: WriteItem[] = [];
+
+  if (status === 'paid') {
+    // Scanned in memory: `prescriptions` has no invoiceId index. The pharmacy
+    // screen already loads the whole (small) prescription table the same way.
+    //
+    // Enqueued BEFORE the invoice on purpose. The server also releases the
+    // invoice's prescriptions when it applies the 'paid' invoice, but by then
+    // these rows are already paid here, so that release is a clean no-op rather
+    // than a second write that races our own outbox entry.
+    const prescriptions = await db.prescriptions.toArray();
+    for (const rx of prescriptions) {
+      if (rx.invoiceId === invoice.id && rx.status === 'pending_payment') {
+        const released: PrescriptionRow = { ...rx, status: 'paid' };
+        followUps.push({ table: 'prescriptions', row: released });
+      }
+    }
+  }
+
   if (status !== invoice.status) {
-    await localWrite<InvoiceRow>('invoices', { ...invoice, status });
+    const settled: InvoiceRow = { ...invoice, status };
+    followUps.push({ table: 'invoices', row: settled });
+  }
+
+  if (followUps.length > 0) {
+    await localWriteMany(followUps);
   }
 
   return payment;

@@ -45,8 +45,12 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         navigateFallback: '/index.html',
-        // Never let the SW answer for the API or public referral routes.
-        navigateFallbackDenylist: [/^\/api/, /^\/r\//],
+        // Never let the SW answer for the API. `/r/` is deliberately NOT denied:
+        // a scanned referral opens `/r/<token>` directly, and that path is a
+        // client route rendered from the app shell. Denying it made the worker
+        // hand the navigation to the network, which returns 404 on a static host
+        // (and fails offline) — so the QR never reached the referral note.
+        navigateFallbackDenylist: [/^\/api/],
         // The API must never be served from cache — stale clinical data is
         // worse than no data. Dexie owns offline reads.
         runtimeCaching: [],

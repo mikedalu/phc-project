@@ -1,5 +1,5 @@
 import { db } from '@/db';
-import { newId, type OutboxEntry, type SyncProbeRow } from '@/db/types';
+import { newId, type OutboxEntry } from '@/db/types';
 import { apiFetch, apiPath } from '@/lib/api';
 import { loadOrCreateDeviceKey, signRequest } from './deviceKey';
 import { syncedTableHandles } from './tables';
@@ -50,6 +50,37 @@ export interface PushResponse {
 export function backoff(attempts: number): number {
   const capped = Math.min(BASE_DELAY_MS * 2 ** attempts, MAX_DELAY_MS);
   return Math.random() * capped;
+}
+
+/**
+ * Returns any operation left `inflight` by a previous run to the queue.
+ *
+ * ═══ THE PERMANENT LOSS THIS PREVENTS ═══
+ *
+ * `pushOnce` marks a batch `inflight` BEFORE the request so a crash mid-flight
+ * neither double-sends nor loses it. But if the tab is closed, reloaded, or the
+ * browser is killed while a push is in the air, nothing ever moves those rows
+ * back to `pending` — the drain only ever selects `pending`, so they sit in the
+ * outbox for ever. The user sees a pending badge that never clears and those
+ * records never reach the server, which is exactly "it came back online but
+ * some work did not sync".
+ *
+ * At startup this tab cannot have anything genuinely in flight, so resetting
+ * them is safe. A concurrent tab that was mid-push may resend a batch; the
+ * server's per-operation idempotency (`sync_operations.id`) turns that into a
+ * harmless `duplicate`.
+ */
+export async function recoverInflight(): Promise<number> {
+  let recovered = 0;
+  await db.outbox
+    .where('status')
+    .equals('inflight')
+    .modify((entry) => {
+      entry.status = 'pending';
+      entry.nextAttemptAt = 0;
+      recovered += 1;
+    });
+  return recovered;
 }
 
 /**
@@ -175,7 +206,25 @@ async function applyResults(due: OutboxEntry[], response: PushResponse): Promise
           if (result.keptServerVersion && result.serverPayload) {
             // The server's copy won: overwrite the local row with it, so the
             // device stops showing a value that lost.
-            await db.sync_probe.put(serverPayloadToRow(result.serverPayload));
+            //
+            // This MUST target the operation's own table. Writing the server row
+            // into `sync_probe` marked the outbox done while the real clinical
+            // row kept the losing value — the device then looked synced and was
+            // silently wrong until something else touched that row.
+            const handle = rowHandle(entry.entityTable);
+            if (handle) {
+              const localRow = (await handle.get(entry.rowId)) as
+                | Record<string, unknown>
+                | undefined;
+              if (localRow) {
+                await handle.put({
+                  ...localRow,
+                  ...result.serverPayload,
+                  syncState: 'synced',
+                  serverRev: result.serverRev ?? (localRow.serverRev as number) ?? 0,
+                });
+              }
+            }
             await db.conflicts.put({
               id: result.conflictId ?? entry.id,
               entityTable: entry.entityTable,
@@ -210,6 +259,14 @@ async function applyResults(due: OutboxEntry[], response: PushResponse): Promise
             status: 'failed',
             lastError: result.reason ?? 'rejected',
           });
+          // Stop the row claiming to be "pending" for ever. Otherwise the puller
+          // skips every future server version of it, so a rejected write becomes
+          // an immortal local truth that nothing can correct.
+          const handle = rowHandle(entry.entityTable);
+          if (handle) {
+            const row = await handle.get(entry.rowId);
+            if (row) await handle.put({ ...row, syncState: 'conflict' });
+          }
           await db.conflicts.put({
             id: result.conflictId ?? entry.id,
             entityTable: entry.entityTable,
@@ -228,6 +285,21 @@ async function applyResults(due: OutboxEntry[], response: PushResponse): Promise
   });
 }
 
+/**
+ * The Dexie handle for a synced table, typed just enough for the drain.
+ *
+ * `entry.entityTable` is one of our own union members, never a request value,
+ * so the dynamic lookup is contained here rather than repeated at each call.
+ */
+interface RowHandle {
+  get: (id: string) => Promise<Record<string, unknown> | undefined>;
+  put: (row: Record<string, unknown>) => Promise<unknown>;
+}
+
+function rowHandle(table: string): RowHandle | undefined {
+  return (db as unknown as Record<string, RowHandle | undefined>)[table];
+}
+
 async function markDone(entry: OutboxEntry, serverRev: number | undefined): Promise<void> {
   await db.outbox.update(entry.id, { status: 'done' });
 
@@ -236,32 +308,11 @@ async function markDone(entry: OutboxEntry, serverRev: number | undefined): Prom
   // GENERIC on purpose. Hard-coding 'sync_probe' here marked the outbox done
   // while leaving the patient row at serverRev 0 / pending for ever: the outbox
   // said "sent", the row said "never sent", and nothing reconciled them.
-  const table = (db as unknown as Record<string, { get: Function; put: Function }>)[
-    entry.entityTable
-  ];
-  if (!table) return;
+  const handle = rowHandle(entry.entityTable);
+  if (!handle) return;
 
-  const row = (await table.get(entry.rowId)) as Record<string, unknown> | undefined;
+  const row = await handle.get(entry.rowId);
   if (row) {
-    await table.put({ ...row, serverRev, syncState: 'synced' });
+    await handle.put({ ...row, serverRev, syncState: 'synced' });
   }
-}
-
-/** Maps a server row (camelCase) back onto the local shape. */
-function serverPayloadToRow(payload: Record<string, unknown>): SyncProbeRow {
-  const value = (key: string) => payload[key];
-  const now = new Date().toISOString();
-  return {
-    id: String(value('id')),
-    title: String(value('title') ?? ''),
-    body: (value('body') as string | null) ?? null,
-    revision: Number(value('revision') ?? 1),
-    serverRev: Number(value('serverRev') ?? 0),
-    syncState: 'synced',
-    deletedAt: (value('deletedAt') as string | null) ?? null,
-    createdAt: String(value('createdAt') ?? now),
-    updatedAt: String(value('updatedAt') ?? now),
-    createdBy: '',
-    updatedBy: '',
-  };
 }
