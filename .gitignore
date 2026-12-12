@@ -80,3 +80,23 @@ web/test-results/
 web/playwright-report/
 web/blob-report/
 web/.playwright/
+
+# ─── local-only project documents ─────────────────────────────
+# Tracked: frontend (web/), backend (api/), README.md and the final
+# compiled project document. Everything below stays on disk only.
+/CLAUDE.md
+/AGENTS.md
+/SPRING_CARE_UI_REVAMP.md
+/docs/
+/api/final-year-doc.md
+/api/final-year-doc.docx
+/project-docoment-chapters/*
+!/project-docoment-chapters/Micheal_Final_Year_Project_Compiled.docx
+/Micheal_Project_Defence_Presentation.pptx
+*.pptx
+*.ppt
+
+# ─── env files — local only ───────────────────────────────────
+/.env.example
+/web/.env*
+
