@@ -144,7 +144,7 @@ goose -dir db/migrations postgres "$MIGRATION_DATABASE_URL" up
 go run ./cmd/api              # http://localhost:8080
 
 cd ../web
-pnpm install
+pnpm install 
 pnpm dev                      # http://localhost:5173
 ```
 
