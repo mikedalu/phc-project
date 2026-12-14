@@ -213,7 +213,7 @@ function VitalsForm({ encounter, onDone }: { encounter: EncounterRow; onDone: ()
 
   return (
     <div className="mt-2 space-y-2 rounded-sm bg-surface-sunken p-2">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {field('bpSystolic', 'Systolic', 'mmHg', true)}
         {field('bpDiastolic', 'Diastolic', 'mmHg')}
         {field('temperatureC', 'Temp', '°C')}

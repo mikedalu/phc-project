@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { KeyRound, LogOut, Search, ShieldAlert } from 'lucide-react';
+import { KeyRound, LogOut, Menu, Search, ShieldAlert, X } from 'lucide-react';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { cn } from '@/lib/cn';
 import { BrandMark } from '@/components/BrandMark';
 import { CommandPalette } from '@/components/CommandPalette';
 import { SyncStatusIndicator } from '@/components/SyncStatusIndicator';
 import { Button } from '@/components/ui/button';
-import { navForRoles } from '@/features/auth/nav';
+import { navForRoles, type NavEntry } from '@/features/auth/nav';
 import { useSession, signOut } from '@/features/auth/session';
 import { graceMillisRemaining, offlinePolicy, writesBlocked } from '@/features/auth/offline';
 import { roleLabel } from '@/features/auth/roles';
@@ -43,7 +43,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const primaryRole = roleLabel(roles[0] ?? '');
   const mustChangePassword = useSession((s) => s.mustChangePassword);
 
+  // The sidebar is hidden below `md`, so small screens get a slide-over drawer
+  // with the same navigation rather than a dead end.
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
   const handleSignOut = async () => {
+    setMobileNavOpen(false);
     closePalette();
     await signOut();
     // Navigate explicitly: clearing the store does not re-run a route guard that
@@ -102,89 +107,104 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [router, togglePalette]);
 
-  // A palette opened on one screen should not survive a navigation triggered by
-  // a link elsewhere in the shell.
+  // A palette or drawer opened on one screen should not survive a navigation
+  // triggered by a link elsewhere in the shell.
   useEffect(() => {
     closePalette();
+    setMobileNavOpen(false);
   }, [pathname, closePalette]);
+
+  // Drawer dismissal: Escape, plus locking the page behind it while it is open.
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileNavOpen(false);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mobileNavOpen]);
 
   return (
     <div className="flex min-h-full bg-canvas">
-      {/* ── Sidebar ─────────────────────────────────────────────── */}
+      {/* ── Sidebar (desktop) ───────────────────────────────────── */}
       <aside
         data-print="hide"
         className="hidden w-60 shrink-0 border-r border-border bg-surface md:flex md:flex-col"
       >
-        <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
-          <BrandMark className="size-8" />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold leading-tight text-text">{HOSPITAL.name}</p>
-            <p className="truncate text-xs leading-tight text-text-muted">{HOSPITAL.tagline}</p>
-          </div>
-        </div>
-
-        <nav className="flex-1 space-y-0.5 p-2" aria-label="Main">
-          {items.map(({ to, label, icon: Icon }) => {
-            const active = to === '/' ? pathname === '/' : pathname.startsWith(to);
-            return (
-              <Link
-                key={to}
-                to={to}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'flex items-center gap-2.5 rounded-sm px-2.5 py-2',
-                  'text-sm transition-colors duration-100',
-                  active
-                    ? 'bg-primary-soft font-medium text-primary-fg'
-                    : 'text-text-subtle hover:bg-surface-sunken hover:text-text',
-                )}
-              >
-                <Icon aria-hidden="true" className="size-4 shrink-0" />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="border-t border-border p-3">
-          <p className="truncate text-sm font-medium text-text">{displayName}</p>
-          <p className="truncate text-xs text-text-muted">
-            {staffNumber}
-            {roles.length > 0 ? ` · ${roleLabel(roles[0] ?? '')}` : ''}
-          </p>
-
-          <div className="mt-2 flex flex-wrap items-center gap-1">
-            <Link
-              to="/change-password"
-              className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs text-text-muted hover:bg-surface-sunken hover:text-text"
-            >
-              <KeyRound aria-hidden="true" className="size-3.5" />
-              Change password
-            </Link>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => void handleSignOut()}
-              className="h-7 px-2 text-xs"
-            >
-              <LogOut aria-hidden="true" className="size-3.5" />
-              Sign out
-            </Button>
-          </div>
-        </div>
+        <SidebarPanel
+          items={items}
+          pathname={pathname}
+          displayName={displayName}
+          staffNumber={staffNumber}
+          roleName={primaryRole}
+          onSignOut={() => void handleSignOut()}
+        />
       </aside>
+
+      {/* ── Mobile navigation drawer ────────────────────────────── */}
+      {mobileNavOpen ? (
+        <div
+          data-print="hide"
+          className="fixed inset-0 z-(--z-index-modal-backdrop) md:hidden"
+        >
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-slate-950/40 backdrop-blur-[2px]"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <div
+            id="mobile-navigation"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation"
+            className="relative flex h-full w-72 max-w-[85vw] flex-col border-r border-border bg-surface shadow-modal"
+          >
+            <SidebarPanel
+              items={items}
+              pathname={pathname}
+              displayName={displayName}
+              staffNumber={staffNumber}
+              roleName={primaryRole}
+              onNavigate={() => setMobileNavOpen(false)}
+              onSignOut={() => void handleSignOut()}
+              onClose={() => setMobileNavOpen(false)}
+            />
+          </div>
+        </div>
+      ) : null}
 
       {/* ── Main column ─────────────────────────────────────────── */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           data-print="hide"
-          className="sticky top-0 z-(--z-index-sticky) flex h-14 items-center justify-between gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur-sm"
+          className="sticky top-0 z-(--z-index-sticky) flex h-14 items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 backdrop-blur-sm sm:gap-3 sm:px-4"
         >
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-text">{HOSPITAL.name}</p>
-            <p className="hidden truncate text-xs text-text-muted sm:block">
-              {HOSPITAL.tagline} · {HOSPITAL.systemName}
-            </p>
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation"
+              aria-expanded={mobileNavOpen}
+              aria-controls="mobile-navigation"
+              className="h-9 w-9 shrink-0 px-0 md:hidden"
+            >
+              <Menu aria-hidden="true" className="size-5" />
+            </Button>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-text">{HOSPITAL.name}</p>
+              <p className="hidden truncate text-xs text-text-muted sm:block">
+                {HOSPITAL.tagline} · {HOSPITAL.systemName}
+              </p>
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
@@ -248,11 +268,104 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <GraceBanner />
 
-        <main className="mx-auto w-full max-w-[1600px] flex-1 p-6">{children}</main>
+        <main className="mx-auto w-full max-w-[1600px] flex-1 p-3 pb-8 sm:p-5 lg:p-6">{children}</main>
       </div>
 
       <CommandPalette />
     </div>
+  );
+}
+
+/**
+ * The sidebar's contents, shared by the fixed desktop rail and the mobile
+ * drawer so the two can never drift apart.
+ */
+function SidebarPanel({
+  items,
+  pathname,
+  displayName,
+  staffNumber,
+  roleName,
+  onNavigate,
+  onSignOut,
+  onClose,
+}: {
+  items: NavEntry[];
+  pathname: string;
+  displayName: string;
+  staffNumber: string;
+  roleName: string;
+  onNavigate?: () => void;
+  onSignOut: () => void;
+  onClose?: () => void;
+}) {
+  return (
+    <>
+      <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
+        <BrandMark className="size-8" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold leading-tight text-text">{HOSPITAL.name}</p>
+          <p className="truncate text-xs leading-tight text-text-muted">{HOSPITAL.tagline}</p>
+        </div>
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close navigation"
+            className="grid size-9 shrink-0 place-items-center rounded-sm text-text-muted hover:bg-surface-sunken hover:text-text"
+          >
+            <X aria-hidden="true" className="size-5" />
+          </button>
+        ) : null}
+      </div>
+
+      <nav className="flex-1 space-y-0.5 overflow-y-auto p-2" aria-label="Main">
+        {items.map(({ to, label, icon: Icon }) => {
+          const active = to === '/' ? pathname === '/' : pathname.startsWith(to);
+          return (
+            <Link
+              key={to}
+              to={to}
+              onClick={onNavigate}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex items-center gap-2.5 rounded-sm px-2.5 py-2',
+                'text-sm transition-colors duration-100',
+                active
+                  ? 'bg-primary-soft font-medium text-primary-fg'
+                  : 'text-text-subtle hover:bg-surface-sunken hover:text-text',
+              )}
+            >
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="border-t border-border p-3">
+        <p className="truncate text-sm font-medium text-text">{displayName}</p>
+        <p className="truncate text-xs text-text-muted">
+          {staffNumber}
+          {roleName ? ` · ${roleName}` : ''}
+        </p>
+
+        <div className="mt-2 flex flex-wrap items-center gap-1">
+          <Link
+            to="/change-password"
+            onClick={onNavigate}
+            className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs text-text-muted hover:bg-surface-sunken hover:text-text"
+          >
+            <KeyRound aria-hidden="true" className="size-3.5" />
+            Change password
+          </Link>
+          <Button variant="ghost" size="sm" onClick={onSignOut} className="h-7 px-2 text-xs">
+            <LogOut aria-hidden="true" className="size-3.5" />
+            Sign out
+          </Button>
+        </div>
+      </div>
+    </>
   );
 }
 

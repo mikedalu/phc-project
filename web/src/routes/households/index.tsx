@@ -62,8 +62,8 @@ function HouseholdListPage() {
         />
       </div>
 
-      <div className="overflow-hidden rounded-md border border-border bg-surface">
-        <table className="w-full border-collapse text-left">
+      <div className="overflow-x-auto rounded-md border border-border bg-surface">
+        <table className="w-full min-w-[28rem] border-collapse text-left">
           <caption className="sr-only">Households registered on this device</caption>
           <thead>
             <tr className="border-b border-border bg-surface-sunken text-xs uppercase tracking-wide text-text-muted">

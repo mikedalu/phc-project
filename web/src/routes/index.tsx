@@ -231,7 +231,7 @@ function DashboardPage() {
   return (
     <div className="space-y-8">
       {/* ── Shift command banner ─────────────────────────────────────── */}
-      <section className="relative overflow-hidden rounded-lg border border-spring-100 bg-linear-to-br from-spring-50 via-surface to-slate-100 p-6 shadow-card sm:p-8">
+      <section className="relative overflow-hidden rounded-lg border border-spring-100 bg-linear-to-br from-spring-50 via-surface to-slate-100 p-5 shadow-card sm:p-8">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-spring-200/40 blur-3xl"

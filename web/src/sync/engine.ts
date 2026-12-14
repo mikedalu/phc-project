@@ -1,7 +1,7 @@
 import { db } from '@/db';
 import { apiGet } from '@/lib/api';
 import { setEngineState } from './status';
-import { pushOnce, recoverInflight } from './pusher';
+import { pushOnce, recoverInflight, resetPendingBackoff } from './pusher';
 import { applySnapshotRows, pullOnce } from './puller';
 import { SYNCED_TABLES } from './tables';
 
@@ -236,7 +236,13 @@ export function startSync(): void {
   if (started) return;
   started = true;
 
-  window.addEventListener('online', () => requestSync(250));
+  // A reconnect is the moment backoff from the offline period stops being
+  // meaningful: drop it so the queued work drains on the first tick.
+  window.addEventListener('online', () => {
+    void resetPendingBackoff()
+      .catch(() => undefined)
+      .finally(() => requestSync(250));
+  });
   window.setInterval(() => {
     if (navigator.onLine) void runSync();
   }, POLL_INTERVAL_MS);
@@ -244,7 +250,11 @@ export function startSync(): void {
   // Anything left `inflight` by a tab that was closed or reloaded mid-push is
   // returned to the queue BEFORE the first drain. Without this the rows sit in
   // the outbox for ever and never sync, even once the device is back online.
+  // Also clear retry backoff inherited from before this page load: a restart
+  // is a fresh connection attempt, and waiting out an old 5-minute jitter for
+  // work the server can now accept looks like "it never syncs".
   void recoverInflight()
+    .then(() => resetPendingBackoff())
     .catch(() => 0)
     .finally(() => requestSync(1_000));
 }

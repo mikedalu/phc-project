@@ -65,7 +65,7 @@ function PatientListPage() {
             {term ? ` · ${visible.length} matching` : ''}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => void navigate({ to: '/patients/family' })}>
             Register family
           </Button>
@@ -90,8 +90,8 @@ function PatientListPage() {
         />
       </div>
 
-      <div className="overflow-hidden rounded-md border border-border bg-surface">
-        <table className="w-full border-collapse text-left">
+      <div className="overflow-x-auto rounded-md border border-border bg-surface">
+        <table className="w-full min-w-[32rem] border-collapse text-left">
           <caption className="sr-only">Patients registered on this device</caption>
           <thead>
             <tr className="border-b border-border bg-surface-sunken text-xs uppercase tracking-wide text-text-muted">

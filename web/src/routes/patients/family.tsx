@@ -146,7 +146,7 @@ function FamilyPage() {
         </div>
       ) : null}
 
-      <section className="grid max-w-3xl gap-4 rounded-md border border-border bg-surface p-6 sm:grid-cols-2">
+      <section className="grid max-w-3xl gap-4 rounded-md border border-border bg-surface p-4 sm:grid-cols-2 sm:p-6">
         <FormField label="Family name" required>
           {(field) => (
             <Input id={field.id} value={familyName} onChange={(e) => setFamilyName(e.target.value)} autoFocus />

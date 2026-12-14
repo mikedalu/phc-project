@@ -42,7 +42,7 @@ function PublicReferralPage() {
       ) : null}
 
       {data ? (
-        <article className="space-y-4 rounded-md border border-border bg-surface p-6">
+        <article className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h1 className="text-xl font-semibold text-text">{data.name}</h1>
@@ -84,7 +84,7 @@ function PublicReferralPage() {
 
 function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="grid grid-cols-[10rem_1fr] gap-2">
+    <div className="grid grid-cols-1 gap-1 sm:grid-cols-[10rem_1fr] sm:gap-2">
       <dt className="text-text-muted">{label}</dt>
       <dd className={mono ? 'font-mono text-xs text-text' : 'text-text'}>{value}</dd>
     </div>

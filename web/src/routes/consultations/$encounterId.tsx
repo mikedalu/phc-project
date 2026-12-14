@@ -206,7 +206,7 @@ function DiagnosisPanel({
           )}
         </FormField>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label="ICD-10" hint="Optional, free text">
             {(field) => (
               <Input id={field.id} value={code} onChange={(event) => setCode(event.target.value)} />
@@ -297,7 +297,7 @@ function LabOrderPanel({
       </h2>
 
       <div className="space-y-3 p-4">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label="Test">
             {(field) => (
               <select

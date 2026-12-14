@@ -93,8 +93,8 @@ function SyncProbePage() {
         </p>
       </section>
 
-      <section className="overflow-hidden rounded-md border border-border bg-surface">
-        <table className="w-full border-collapse text-left">
+      <section className="overflow-x-auto rounded-md border border-border bg-surface">
+        <table className="w-full min-w-[30rem] border-collapse text-left">
           <caption className="sr-only">Probe rows on this device</caption>
           <thead>
             <tr className="border-b border-border bg-surface-sunken text-xs uppercase tracking-wide text-text-muted">

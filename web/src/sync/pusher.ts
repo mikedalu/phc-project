@@ -84,6 +84,23 @@ export async function recoverInflight(): Promise<number> {
 }
 
 /**
+ * Clears the retry delay on every pending operation.
+ *
+ * Called when the network was just proven healthy (a push returned 200) or just
+ * came back (`online`). Backoff accumulated while the server was failing is
+ * stale at that point: leaving it means a queue of 25 operations trickles out
+ * across several minutes of jitter even though the server is answering again.
+ */
+export async function resetPendingBackoff(): Promise<void> {
+  await db.outbox
+    .where('status')
+    .equals('pending')
+    .modify((entry) => {
+      entry.nextAttemptAt = 0;
+    });
+}
+
+/**
  * Drains one batch. Returns true when there may be more work.
  *
  * Never throws for a network failure: the caller is a background loop, and an
@@ -147,7 +164,17 @@ export async function pushOnce(): Promise<boolean> {
     });
 
     await applyResults(due, data);
-    return due.length === MAX_BATCH;
+
+    // A successful round proves the server is reachable again. Any pending work
+    // left behind was gated by backoff from earlier failures; clear it and ask
+    // the engine for another round so the rest of the outbox drains now instead
+    // of waiting out minutes of jitter.
+    const remaining = await db.outbox.where('status').equals('pending').count();
+    if (remaining > 0) {
+      await resetPendingBackoff();
+      return true;
+    }
+    return false;
   } catch (error) {
     await db.outbox.bulkUpdate(
       due.map((entry) => ({

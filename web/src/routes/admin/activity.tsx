@@ -66,41 +66,43 @@ function ActivityPage() {
         <h2 className="border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text">
           Recent changes ({activity.length})
         </h2>
-        <table className="w-full border-collapse text-left text-sm">
-          <caption className="sr-only">Recent replicated changes</caption>
-          <thead>
-            <tr className="border-b border-border text-xs uppercase tracking-wide text-text-muted">
-              <th scope="col" className="px-3 py-2">When</th>
-              <th scope="col" className="px-3 py-2">Who</th>
-              <th scope="col" className="px-3 py-2">Table</th>
-              <th scope="col" className="px-3 py-2">Operation</th>
-              <th scope="col" className="px-3 py-2">Rev</th>
-            </tr>
-          </thead>
-          <tbody>
-            {activity.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-text-muted">
-                  Nothing recorded yet.
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+            <caption className="sr-only">Recent replicated changes</caption>
+            <thead>
+              <tr className="border-b border-border text-xs uppercase tracking-wide text-text-muted">
+                <th scope="col" className="px-3 py-2">When</th>
+                <th scope="col" className="px-3 py-2">Who</th>
+                <th scope="col" className="px-3 py-2">Table</th>
+                <th scope="col" className="px-3 py-2">Operation</th>
+                <th scope="col" className="px-3 py-2">Rev</th>
               </tr>
-            ) : null}
-            {activity.map((entry) => (
-              <tr key={entry.seq} className="border-b border-border last:border-b-0">
-                <td className="px-3 py-2 text-xs text-text-muted">
-                  {new Date(entry.changedAt).toLocaleString()}
-                </td>
-                <td className="px-3 py-2">
-                  <span className="text-text">{entry.actorName}</span>
-                  <span className="ml-1 font-mono text-xs text-text-muted">{entry.actorStaff}</span>
-                </td>
-                <td className="px-3 py-2 font-mono text-xs text-text-subtle">{entry.table}</td>
-                <td className="px-3 py-2 text-xs text-text-subtle">{entry.operation}</td>
-                <td className="px-3 py-2 tnum text-xs text-text-muted">{entry.serverRev}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {activity.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-3 py-8 text-center text-text-muted">
+                    Nothing recorded yet.
+                  </td>
+                </tr>
+              ) : null}
+              {activity.map((entry) => (
+                <tr key={entry.seq} className="border-b border-border last:border-b-0">
+                  <td className="px-3 py-2 text-xs text-text-muted">
+                    {new Date(entry.changedAt).toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2">
+                    <span className="text-text">{entry.actorName}</span>
+                    <span className="ml-1 font-mono text-xs text-text-muted">{entry.actorStaff}</span>
+                  </td>
+                  <td className="px-3 py-2 font-mono text-xs text-text-subtle">{entry.table}</td>
+                  <td className="px-3 py-2 text-xs text-text-subtle">{entry.operation}</td>
+                  <td className="px-3 py-2 tnum text-xs text-text-muted">{entry.serverRev}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section className="rounded-md border border-border bg-surface">

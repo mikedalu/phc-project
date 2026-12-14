@@ -213,7 +213,7 @@ function ResultForm({ order, onDone }: { order: LabOrderRow; onDone: () => void 
 
   return (
     <div className="mt-2 space-y-2 rounded-sm bg-surface-sunken p-2">
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid gap-2 sm:grid-cols-3">
         <label className="flex flex-col gap-1">
           <span className="text-xs text-text-muted">Parameter</span>
           <Input size="sm" value={parameter} onChange={(e) => setParameter(e.target.value)} />

@@ -114,7 +114,7 @@ function LoginPage() {
   });
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-canvas p-6">
+    <div className="flex min-h-full items-center justify-center bg-canvas p-4 sm:p-6">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center gap-3">
           <BrandMark />
@@ -130,7 +130,7 @@ function LoginPage() {
           onSubmit={onSubmit}
           noValidate
           aria-busy={submitting}
-          className="flex flex-col gap-5 rounded-md border border-border bg-surface p-6 shadow-card"
+          className="flex flex-col gap-5 rounded-md border border-border bg-surface p-5 shadow-card sm:p-6"
         >
           <div className="flex items-center gap-2">
             <LockKeyhole aria-hidden="true" className="size-4 text-text-muted" />

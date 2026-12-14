@@ -218,7 +218,7 @@ function NewPatientPage() {
         onSubmit={onSubmit}
         noValidate
         aria-busy={saving}
-        className="grid max-w-3xl gap-5 rounded-md border border-border bg-surface p-6 sm:grid-cols-2"
+        className="grid max-w-3xl gap-5 rounded-md border border-border bg-surface p-4 sm:grid-cols-2 sm:p-6"
       >
         <FormField label="First name" required error={errors.firstName?.message}>
           {(field) => (

@@ -113,7 +113,7 @@ function NewReferralPage() {
           </p>
         </header>
 
-        <div className="flex flex-col items-center gap-4 rounded-md border border-border bg-surface p-6 sm:flex-row sm:items-start">
+        <div className="flex flex-col items-center gap-4 rounded-md border border-border bg-surface p-4 sm:flex-row sm:items-start sm:p-6">
           <canvas ref={canvasRef} className="rounded-sm bg-white p-2" aria-label="Referral QR code" />
 
           <div className="space-y-2 text-sm">

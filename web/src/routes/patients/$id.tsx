@@ -110,7 +110,7 @@ function PatientProfilePage() {
       <section className="overflow-hidden rounded-md border border-border bg-surface">
         <dl className="divide-y divide-border">
           {rows.map(([label, value]) => (
-            <div key={label} className="grid grid-cols-[11rem_1fr] gap-4 px-4 py-2.5">
+            <div key={label} className="grid grid-cols-1 gap-1 px-4 py-2.5 sm:grid-cols-[11rem_1fr] sm:gap-4">
               <dt className="text-sm text-text-muted">{label}</dt>
               <dd className="text-sm text-text">{value}</dd>
             </div>

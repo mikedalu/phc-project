@@ -142,8 +142,8 @@ function AdminUsersPage() {
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-md border border-border bg-surface">
-        <table className="w-full border-collapse text-left">
+      <div className="overflow-x-auto rounded-md border border-border bg-surface">
+        <table className="w-full min-w-[44rem] border-collapse text-left">
           <caption className="sr-only">Staff accounts, their roles and their status</caption>
           <thead>
             <tr className="border-b border-border bg-surface-sunken text-xs font-medium uppercase tracking-wide text-text-muted">
