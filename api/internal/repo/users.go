@@ -213,16 +213,23 @@ func (r *Users) RecordLoginFailure(ctx context.Context, q Querier, userID uuid.U
 }
 
 // UpdatePasswordHash sets a new hash and clears must_change_password.
-func (r *Users) UpdatePasswordHash(ctx context.Context, q Querier, userID uuid.UUID, hash string) error {
+//
+// `updated_by` MUST be set to a real actor. Seeded accounts carry the reserved
+// system UUID in updated_by, and the audit trigger copies that value into
+// sync_change_log.changed_by, which has a FOREIGN KEY to users(id). Leaving the
+// column untouched made the trigger's insert fail its FK on every seeded
+// account's first password change, turning a valid change into a 500.
+func (r *Users) UpdatePasswordHash(ctx context.Context, q Querier, userID uuid.UUID, hash string, actorID uuid.UUID) error {
 	const sql = `
         UPDATE users
            SET password_hash = $2,
                password_changed_at = now(),
                must_change_password = false,
+               updated_by = $3,
                updated_at = now()
          WHERE id = $1`
 
-	if _, err := q.Exec(ctx, sql, userID, hash); err != nil {
+	if _, err := q.Exec(ctx, sql, userID, hash, actorID); err != nil {
 		return fmt.Errorf("update password hash: %w", err)
 	}
 	return nil

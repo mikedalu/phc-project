@@ -507,7 +507,7 @@ func (s *Auth) ChangePassword(ctx context.Context, in ChangePasswordInput) error
 	}
 
 	if err := db.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
-		if err := s.users.UpdatePasswordHash(ctx, tx, user.ID, newHash); err != nil {
+		if err := s.users.UpdatePasswordHash(ctx, tx, user.ID, newHash, in.UserID); err != nil {
 			return err
 		}
 		return nil

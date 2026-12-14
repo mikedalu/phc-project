@@ -132,6 +132,13 @@ export async function addPrescription(input: {
   const lines = input.lines.filter((l) => l.drugName.trim() && l.quantity > 0);
   if (lines.length === 0) throw new Error('A prescription needs at least one drug.');
 
+  // dose and frequency are NOT NULL columns on the server. Rejecting them here
+  // rather than storing an empty string means the row can sync as a valid item
+  // instead of being refused by the database on push.
+  if (lines.some((line) => !line.dose.trim() || !line.frequency.trim())) {
+    throw new Error('Each drug needs a dose and a frequency.');
+  }
+
   const now = new Date().toISOString();
   const total = lines.reduce((sum, l) => sum + Math.round(l.unitPriceMinor * l.quantity), 0);
 

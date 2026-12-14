@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/rs/zerolog/log"
 
@@ -477,7 +478,23 @@ func (s *Sync) applyOne(
 		return res, true, nil
 	}
 
-	applied, err := applier.apply(ctx, tx, applyContext{
+	// ── per-operation savepoint ─────────────────────────────────────
+	//
+	// A batch is one transaction, so an operation that violates a CHECK or a
+	// FOREIGN KEY aborts the WHOLE batch. The client retries the same batch for
+	// ever and the entire outbox wedges behind one bad row — a poison operation
+	// that surfaces as a permanent 500 on /sync/push.
+	//
+	// A savepoint per operation isolates it: roll back just this operation, turn
+	// a data-level failure into a permanent `rejected` result, and let the rest
+	// of the batch commit. Infra errors (connection loss, cancellation) are not
+	// data errors and still fail the batch so it is retried.
+	sp, err := tx.Begin(ctx)
+	if err != nil {
+		return res, true, fmt.Errorf("begin savepoint %s: %w", p.op.Table, err)
+	}
+
+	applied, err := applier.apply(ctx, sp, applyContext{
 		actor:    actor,
 		userID:   userID,
 		deviceID: deviceID,
@@ -493,7 +510,35 @@ func (s *Sync) applyOne(
 		rowID: p.rowID,
 	})
 	if err != nil {
-		return res, true, err
+		if rbErr := sp.Rollback(ctx); rbErr != nil {
+			return res, true, fmt.Errorf("apply %s: %w (savepoint rollback failed: %v)",
+				p.op.Table, err, rbErr)
+		}
+
+		reason, conflictType, isData := classifyDataError(err)
+		if !isData {
+			return res, true, err
+		}
+
+		log.Warn().Err(err).
+			Str("operation_id", p.op.ID).
+			Str("table", p.op.Table).
+			Str("row_id", p.op.RowID).
+			Str("reason", reason).
+			Msg("sync operation rejected: data rejected by the database")
+
+		conflictID, cErr := s.recordRejection(ctx, tx, p, userID, deviceID, conflictType)
+		if cErr != nil {
+			return res, true, cErr
+		}
+		res.Status = domain.OpRejected
+		res.Reason = reason
+		res.ConflictID = conflictID
+		return res, true, nil
+	}
+
+	if err := sp.Commit(ctx); err != nil {
+		return res, true, fmt.Errorf("commit savepoint %s: %w", p.op.Table, err)
 	}
 
 	res.Status = applied.status
@@ -503,6 +548,78 @@ func (s *Sync) applyOne(
 	res.ConflictID = applied.conflictID
 	res.ServerPayload = applied.serverPayload
 	return res, true, nil
+}
+
+// classifyDataError decides whether an applier error is bad DATA from the
+// client (park it forever as `rejected`) or a server/infrastructure failure
+// (fail the batch and retry).
+//
+// Only PostgreSQL data-exception / integrity-constraint SQLSTATEs qualify. A
+// connection reset, a context deadline, or an unknown Go error must keep
+// surfacing as a retryable 500 — swallowing those as `rejected` would quietly
+// discard work the server simply failed to store.
+func classifyDataError(err error) (reason, conflictType string, ok bool) {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return "", "", false
+	}
+
+	switch pgErr.Code {
+	case "23503": // foreign_key_violation — usually a stale reference
+		return "stale_reference", "stale_reference", true
+	case "23505": // unique_violation
+		return "unique_violation", "unique_violation", true
+	case "23502": // not_null_violation
+		if pgErr.ColumnName != "" {
+			return "constraint_violation:" + pgErr.ColumnName, "constraint_violation", true
+		}
+		return "constraint_violation:not_null", "constraint_violation", true
+	case "23514": // check_violation
+		name := pgErr.ConstraintName
+		if name == "" {
+			name = "check"
+		}
+		return "constraint_violation:" + name, "constraint_violation", true
+	case "22P02", "22001", "22003", "22007", "22008":
+		// invalid text representation, string too long, numeric out of range,
+		// invalid datetime format/field overflow.
+		return "invalid_data:" + pgErr.Code, "constraint_violation", true
+	}
+
+	if strings.HasPrefix(pgErr.Code, "23") || strings.HasPrefix(pgErr.Code, "22") {
+		return "invalid_data:" + pgErr.Code, "constraint_violation", true
+	}
+	return "", "", false
+}
+
+// recordRejection stores a rejected operation's payload in sync_conflicts so an
+// administrator can see WHAT was refused and why, not merely that a device has
+// a stuck queue. The reason string is machine-readable and safe to hand back;
+// the full database error is logged, never sent.
+func (s *Sync) recordRejection(
+	ctx context.Context,
+	tx pgx.Tx,
+	p parsedOp,
+	userID, deviceID uuid.UUID,
+	conflictType string,
+) (string, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return "", err
+	}
+	if err := s.sync.InsertConflict(ctx, tx, repo.ConflictRecord{
+		ID:             id,
+		Table:          p.op.Table,
+		RowID:          p.rowID,
+		DeviceID:       deviceID,
+		UserID:         userID,
+		ConflictType:   conflictType,
+		ClientRevision: p.op.BaseServerRev,
+		LosingPayload:  p.op.Payload,
+	}); err != nil {
+		return "", err
+	}
+	return id.String(), nil
 }
 
 // hasAnyOf reports whether the actor holds any of the scope's roles.

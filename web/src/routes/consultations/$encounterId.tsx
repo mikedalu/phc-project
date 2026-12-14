@@ -387,7 +387,7 @@ function PrescriptionPanel({ patientId, encounterId }: { patientId: string; enco
   const [saving, setSaving] = useState(false);
 
   const addLine = () => {
-    if (!drug.trim()) return;
+    if (!drug.trim() || !dose.trim() || !frequency.trim()) return;
     setLines((current) => [
       ...current,
       {

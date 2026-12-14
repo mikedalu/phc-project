@@ -772,8 +772,11 @@ var prescriptionColumnsForSync = []columnSpec{
 var prescriptionItemColumnsForSync = []columnSpec{
 	{Field: "prescriptionId", SQL: "prescription_id", Kind: kindUUID, Required: true},
 	{Field: "drugName", SQL: "drug_name", Kind: kindText, Required: true},
-	{Field: "dose", SQL: "dose", Kind: kindText},
-	{Field: "frequency", SQL: "frequency", Kind: kindText},
+	// Both are NOT NULL in the schema. Marking them optional meant a blank
+	// input was sent as NULL and became a not-null violation — a 500 that wedged
+	// the whole push batch. Required here turns it into a clear `rejected`.
+	{Field: "dose", SQL: "dose", Kind: kindText, Required: true},
+	{Field: "frequency", SQL: "frequency", Kind: kindText, Required: true},
 	{Field: "durationDays", SQL: "duration_days", Kind: kindInt},
 	{Field: "quantityPrescribed", SQL: "quantity_prescribed", Kind: kindFloat},
 	{Field: "route", SQL: "route", Kind: kindText},
@@ -872,6 +875,12 @@ func normalizePatientPayload(payload map[string]any) error {
 		total := int(today.Sub(parsed).Hours() / (24 * 30.4375))
 		if total < 0 {
 			total = 0
+		}
+		// Mirrors the !hasDOB branch and the age_years CHECK (0..130). Without
+		// this, an implausible date of birth derived an age the schema rejects,
+		// turning a validation problem into a database error.
+		if total > 130*12 {
+			return errors.New("dateOfBirth")
 		}
 		payload["ageYears"] = float64(total / 12)
 		payload["ageMonths"] = float64(total)
