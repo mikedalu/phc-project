@@ -95,6 +95,9 @@ function QueueCard({ encounter, patientName }: { encounter: EncounterRow; patien
   const [showVitals, setShowVitals] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const openConsultation = () =>
+    navigate({ to: '/consultations/$encounterId', params: { encounterId: encounter.id } });
+
   const advance = async (to: string) => {
     setBusy(true);
     try {
@@ -102,7 +105,7 @@ function QueueCard({ encounter, patientName }: { encounter: EncounterRow; patien
       // Opening a consultation goes STRAIGHT to the consultation screen: the
       // doctor's next action is to write in it, not to admire the queue.
       if (to === 'in_consultation') {
-        await navigate({ to: '/consultations/$encounterId', params: { encounterId: encounter.id } });
+        await openConsultation();
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not move the patient.');
@@ -156,7 +159,10 @@ function QueueCard({ encounter, patientName }: { encounter: EncounterRow; patien
             <Button size="sm" onClick={() => void advance('in_consultation')} disabled={busy}>Open consultation</Button>
           ) : null}
           {encounter.workflowStage === 'in_consultation' ? (
-            <Button size="sm" variant="secondary" onClick={() => void advance('closed')} disabled={busy}>Close visit</Button>
+            <>
+              <Button size="sm" onClick={() => void openConsultation()} disabled={busy}>Resume consultation</Button>
+              <Button size="sm" variant="secondary" onClick={() => void advance('closed')} disabled={busy}>Close visit</Button>
+            </>
           ) : null}
         </div>
       )}

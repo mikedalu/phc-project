@@ -87,6 +87,9 @@ test.describe('queue', () => {
     await expect(doctorCardAfter.getByRole('button', { name: 'Close visit' })).toBeVisible({
       timeout: 60_000,
     });
+    // An in-consultation visit can be reopened without changing its stage.
+    await doctorCardAfter.getByRole('button', { name: 'Resume consultation' }).click();
+    await expect(doctor).toHaveURL(/\/consultations\/[0-9a-f-]+$/, { timeout: 30_000 });
 
     // ── A sees the doctor's move after a sync ────────────────────
     await forceSync(nurse);
