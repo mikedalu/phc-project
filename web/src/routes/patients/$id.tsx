@@ -23,7 +23,8 @@ import {
   referralDisplayStatus,
   revokeReferralLocal,
 } from '@/features/referrals/write';
-import { referralShareUrl } from '@/features/referrals/url';
+import { referralShareIsLocal, referralShareUrl } from '@/features/referrals/url';
+import { referralQrOptions } from '@/features/referrals/qr';
 import type { ReferralRow } from '@/db/types';
 import { formatMoney } from '@/features/billing/write';
 
@@ -587,11 +588,7 @@ function ReferralHistory({ patientId }: { patientId: string }) {
 
   const printQr = async (referral: ReferralRow, token: string) => {
     const url = referralShareUrl(token);
-    const dataUrl = await QRCode.toDataURL(url, {
-      width: 280,
-      margin: 2,
-      errorCorrectionLevel: 'M',
-    });
+    const dataUrl = await QRCode.toDataURL(url, referralQrOptions(url, 360));
     const popup = window.open('', '_blank', 'width=480,height=680');
     if (!popup) return;
     const escape = (value: string) =>
@@ -599,7 +596,7 @@ function ReferralHistory({ patientId }: { patientId: string }) {
     popup.document
       .write(`<!doctype html><html><head><title>${escape(referral.referralNumber)}</title>
       <style>body{font-family:system-ui,sans-serif;padding:20px;color:#111827;font-size:13px}
-      h1{font-size:17px;margin:0 0 4px}.muted{color:#6b7280}img{display:block;margin:12px auto;width:280px;height:280px}
+      h1{font-size:17px;margin:0 0 4px}.muted{color:#6b7280}img{display:block;margin:12px auto;max-width:100%;height:auto}
       .row{display:flex;justify-content:space-between;gap:12px;margin:4px 0}
       .url{word-break:break-all;font-family:monospace;font-size:11px}</style></head><body>
       <h1>${escape(referral.fromFacility)}</h1><div class="muted">Referral note</div>
@@ -692,6 +689,12 @@ function ReferralHistory({ patientId }: { patientId: string }) {
                       <p className="break-all font-mono text-text-muted">
                         {referralShareUrl(selected.token)}
                       </p>
+                      {referralShareIsLocal() ? (
+                        <p className="rounded-sm bg-warning-soft px-2 py-1 text-warning-fg">
+                          This link points to localhost, so a phone camera cannot open it. Set
+                          VITE_PUBLIC_APP_URL to a reachable address.
+                        </p>
+                      ) : null}
                       {canManage && displayStatus !== 'revoked' ? (
                         <Button
                           size="sm"
@@ -765,14 +768,18 @@ function ReferralQrCanvas({ token }: { token: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     if (!canvasRef.current) return;
-    void QRCode.toCanvas(canvasRef.current, referralShareUrl(token), {
-      width: 160,
-      margin: 1,
-      errorCorrectionLevel: 'M',
-    });
+    void QRCode.toCanvas(
+      canvasRef.current,
+      referralShareUrl(token),
+      referralQrOptions(referralShareUrl(token), 320),
+    );
   }, [token]);
   return (
-    <canvas ref={canvasRef} className="rounded-sm bg-white p-1" aria-label="Referral QR code" />
+    <canvas
+      ref={canvasRef}
+      className="h-auto max-w-full rounded-sm bg-white p-1"
+      aria-label="Referral QR code"
+    />
   );
 }
 

@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/ui/form-field';
 import { ensureReferralToken, issueReferralLocal } from '@/features/referrals/write';
-import { referralShareUrl } from '@/features/referrals/url';
+import { referralShareIsLocal, referralShareUrl } from '@/features/referrals/url';
+import { referralQrOptions } from '@/features/referrals/qr';
 import { useOnline } from '@/sync/status';
 import { useSession } from '@/features/auth/session';
 import { humanError } from '@/lib/errors';
@@ -103,11 +104,7 @@ function NewReferralPage() {
     const url = referralShareUrl(token);
     // Wide margin and high error correction: this gets printed on a cheap
     // printer and read through a phone camera in poor light.
-    void QRCode.toCanvas(canvasRef.current, url, {
-      width: 280,
-      margin: 2,
-      errorCorrectionLevel: 'M',
-    });
+    void QRCode.toCanvas(canvasRef.current, url, referralQrOptions(url, 380));
   }, [token]);
 
   const requestTokenNow = async () => {
@@ -193,6 +190,12 @@ function NewReferralPage() {
               Urgency: <span className="font-medium text-text">{urgency}</span>
             </p>
             {url ? <p className="break-all font-mono text-xs text-text-muted">{url}</p> : null}
+            {url && referralShareIsLocal() ? (
+              <p className="rounded-sm bg-warning-soft px-2 py-1 text-xs text-warning-fg">
+                This link points to localhost, so a phone camera cannot open it. Set
+                VITE_PUBLIC_APP_URL to a reachable address so scanned codes open directly.
+              </p>
+            ) : null}
             {tokenError && !token ? (
               <p className="rounded-sm bg-warning-soft px-2 py-1 text-xs text-warning-fg">
                 {tokenError}
