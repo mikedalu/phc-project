@@ -1,3 +1,0 @@
-# SPA fallback: direct links and page refreshes must load the app shell first.
-# /r/<token> is a client route rendered from index.html, not a server file.
-/*    /index.html    200
