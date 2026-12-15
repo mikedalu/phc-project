@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowLeft, BedDouble, FlaskConical, Loader2, Pill, Plus, Stethoscope } from 'lucide-react';
 import { toast } from 'sonner';
 import { Route as rootRoute } from '@/routes/__root';
+import { requireAnyRole } from '@/features/auth/require-role';
 import { db } from '@/db';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,11 +29,13 @@ import { humanError } from '@/lib/errors';
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: '/consultations/$encounterId',
+  beforeLoad: () => requireAnyRole(['doctor', 'nurse', 'admin']),
   component: ConsultationPage,
 });
 
 function ConsultationPage() {
   const { encounterId } = Route.useParams();
+  const roles = useSession((s) => s.user?.roles ?? []);
 
   const encounter = useLiveQuery(() => db.encounters.get(encounterId), [encounterId]);
   const patient = useLiveQuery(
@@ -64,7 +67,10 @@ function ConsultationPage() {
     return <p className="text-sm text-text">No visit with that id on this device.</p>;
   }
 
-  const readOnly = encounter.status !== 'active' || encounter.workflowStage === 'closed';
+  const closed = encounter.status !== 'active' || encounter.workflowStage === 'closed';
+  const canWrite = hasAnyRole(roles, ['doctor', 'admin']);
+  const canRefer = hasAnyRole(roles, ['doctor', 'nurse', 'admin']);
+  const readOnly = closed || !canWrite;
 
   return (
     <div className="space-y-6">
@@ -92,7 +98,7 @@ function ConsultationPage() {
           ) : null}
         </div>
         <div className="flex items-center gap-3">
-          {!readOnly ? (
+          {!closed && canRefer ? (
             <Link
               to="/referrals/new"
               search={{ encounterId: encounter.id }}
@@ -113,10 +119,16 @@ function ConsultationPage() {
         </div>
       </header>
 
-      {readOnly ? (
+      {closed ? (
         <p className="rounded-sm border border-border bg-surface-sunken px-3 py-2 text-sm text-text-muted">
           This visit is closed. The clinical record is read-only; start a new visit to add notes,
           orders or prescriptions.
+        </p>
+      ) : null}
+      {!closed && !canWrite ? (
+        <p className="rounded-sm border border-border bg-surface-sunken px-3 py-2 text-sm text-text-muted">
+          Read-only view. Only a doctor or administrator can add diagnoses, orders, prescriptions or
+          admissions.
         </p>
       ) : null}
 

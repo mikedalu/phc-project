@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
 import { initials } from '@/lib/branding';
+import { useSession } from '@/features/auth/session';
+import { hasAnyRole } from '@/features/auth/roles';
 
 /**
  * The patient list.
@@ -28,13 +30,12 @@ export const Route = createRoute({
 
 function PatientListPage() {
   const navigate = useNavigate();
+  const roles = useSession((s) => s.user?.roles ?? []);
+  const canRegister = hasAnyRole(roles, ['front_desk', 'nurse', 'doctor', 'admin']);
+  const canRegisterFamily = hasAnyRole(roles, ['front_desk', 'admin']);
   const [term, setTerm] = useState('');
 
-  const patients = useLiveQuery(
-    () => db.patients.orderBy('updatedAt').reverse().toArray(),
-    [],
-    [],
-  );
+  const patients = useLiveQuery(() => db.patients.orderBy('updatedAt').reverse().toArray(), [], []);
 
   const visible = useMemo(() => {
     const needle = term.trim().toLowerCase();
@@ -71,15 +72,19 @@ function PatientListPage() {
             ) : null}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => void navigate({ to: '/patients/family' })}>
-            Register family
-          </Button>
-          <Button onClick={() => void navigate({ to: '/patients/new' })}>
-            <Plus aria-hidden="true" className="size-4" />
-            Register patient
-          </Button>
-        </div>
+        {canRegister ? (
+          <div className="flex flex-wrap gap-2">
+            {canRegisterFamily ? (
+              <Button variant="secondary" onClick={() => void navigate({ to: '/patients/family' })}>
+                Register family
+              </Button>
+            ) : null}
+            <Button onClick={() => void navigate({ to: '/patients/new' })}>
+              <Plus aria-hidden="true" className="size-4" />
+              Register patient
+            </Button>
+          </div>
+        ) : null}
       </header>
 
       <div className="rounded-lg border border-border/80 bg-surface/90 p-3 shadow-card backdrop-blur-sm">

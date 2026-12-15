@@ -45,6 +45,8 @@ function PatientProfilePage() {
   const navigate = useNavigate();
   const roles = useSession((s) => s.user?.roles ?? []);
   const canStartVisit = hasAnyRole(roles, ['front_desk', 'nurse', 'doctor', 'admin']);
+  const canOpenQueue = hasAnyRole(roles, ['front_desk', 'nurse', 'doctor', 'admin']);
+  const canOpenConsultation = hasAnyRole(roles, ['doctor', 'nurse', 'admin']);
   const [starting, setStarting] = useState(false);
   const [visitStart, setVisitStart] = useState<VisitStartValues>(DEFAULT_VISIT_START);
 
@@ -178,8 +180,10 @@ function PatientProfilePage() {
               ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => void navigate({ to: '/queue' })}>Open queue</Button>
-              {activeEncounter.workflowStage === 'in_consultation' ? (
+              {canOpenQueue ? (
+                <Button onClick={() => void navigate({ to: '/queue' })}>Open queue</Button>
+              ) : null}
+              {canOpenConsultation && activeEncounter.workflowStage === 'in_consultation' ? (
                 <Button
                   variant="secondary"
                   onClick={() =>

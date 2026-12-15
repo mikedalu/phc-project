@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { ArrowLeft, Loader2, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { Route as rootRoute } from '@/routes/__root';
+import { requireAnyRole } from '@/features/auth/require-role';
 import { db } from '@/db';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,6 +24,7 @@ import { humanError } from '@/lib/errors';
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: '/referrals/new',
+  beforeLoad: () => requireAnyRole(['doctor', 'nurse', 'admin']),
   validateSearch: (search: Record<string, unknown>) => ({
     encounterId: String(search.encounterId ?? ''),
   }),

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Route as rootRoute } from '@/routes/__root';
+import { requireAnyRole } from '@/features/auth/require-role';
 import { db } from '@/db';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,6 +39,7 @@ import { humanError } from '@/lib/errors';
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: '/billing',
+  beforeLoad: () => requireAnyRole(['cashier', 'front_desk', 'accountant', 'admin']),
   component: BillingPage,
 });
 
@@ -47,7 +49,7 @@ function BillingPage() {
   const roles = useSession((s) => s.user?.roles ?? []);
   const canCollect = hasAnyRole(roles, ['cashier', 'admin']);
   const canVoid = hasAnyRole(roles, ['cashier', 'admin']);
-  const canRaise = hasAnyRole(roles, ['front_desk', 'nurse', 'doctor', 'cashier', 'admin']);
+  const canRaise = hasAnyRole(roles, ['front_desk', 'cashier', 'admin']);
 
   const invoices = useLiveQuery(() => db.invoices.toArray(), [], []);
   const charges = useLiveQuery(() => db.charges.toArray(), [], []);

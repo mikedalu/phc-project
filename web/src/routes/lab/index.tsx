@@ -4,6 +4,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowRight, FlaskConical, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Route as rootRoute } from '@/routes/__root';
+import { requireAnyRole } from '@/features/auth/require-role';
+import { useSession } from '@/features/auth/session';
+import { hasAnyRole } from '@/features/auth/roles';
 import { db } from '@/db';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,10 +25,15 @@ import { humanError } from '@/lib/errors';
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: '/lab',
+  beforeLoad: () => requireAnyRole(['lab_scientist', 'doctor', 'nurse', 'admin']),
   component: LabWorklistPage,
 });
 
 function LabWorklistPage() {
+  const roles = useSession((s) => s.user?.roles ?? []);
+  const canCollect = hasAnyRole(roles, ['lab_scientist', 'nurse', 'admin']);
+  const canResult = hasAnyRole(roles, ['lab_scientist', 'admin']);
+  const canCancel = hasAnyRole(roles, ['lab_scientist', 'doctor', 'admin']);
   const orders = useLiveQuery(() => db.lab_orders.toArray(), [], []);
   const patients = useLiveQuery(() => db.patients.toArray(), [], []);
   const results = useLiveQuery(() => db.lab_results.toArray(), [], []);
@@ -74,6 +82,9 @@ function LabWorklistPage() {
                 patientName={nameFor(order.patientId)}
                 orderResults={resultsFor(order.id)}
                 invoiceStatus={invoiceStatusFor(order)}
+                canCollect={canCollect}
+                canResult={canResult}
+                canCancel={canCancel}
               />
             ))}
           </div>
@@ -94,6 +105,9 @@ function LabWorklistPage() {
                 patientName={nameFor(order.patientId)}
                 orderResults={resultsFor(order.id)}
                 invoiceStatus={invoiceStatusFor(order)}
+                canCollect={canCollect}
+                canResult={canResult}
+                canCancel={canCancel}
               />
             ))}
           </div>
@@ -149,11 +163,17 @@ function OrderCard({
   patientName,
   orderResults,
   invoiceStatus,
+  canCollect,
+  canResult,
+  canCancel,
 }: {
   order: LabOrderRow;
   patientName: string;
   orderResults: LabResultRow[];
   invoiceStatus: InvoiceRow['status'] | null;
+  canCollect: boolean;
+  canResult: boolean;
+  canCancel: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [showResult, setShowResult] = useState(false);
@@ -244,17 +264,17 @@ function OrderCard({
         </ul>
       ) : null}
 
-      {showResult ? (
+      {showResult && canResult ? (
         <ResultForm order={order} onDone={() => setShowResult(false)} />
       ) : (
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {order.status === 'ordered' ? (
+          {order.status === 'ordered' && canCollect ? (
             <Button size="sm" onClick={() => void collect()} disabled={busy}>
               {busy ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : null}
               Collect specimen
             </Button>
           ) : null}
-          {order.status === 'collected' ? (
+          {order.status === 'collected' && canResult ? (
             <Button
               size="sm"
               variant={orderResults.length > 0 ? 'secondary' : 'primary'}
@@ -264,16 +284,22 @@ function OrderCard({
               <ArrowRight aria-hidden="true" className="size-3.5" />
             </Button>
           ) : null}
-          {order.status === 'collected' && orderResults.length > 0 ? (
+          {order.status === 'collected' && orderResults.length > 0 && canResult ? (
             <Button size="sm" onClick={() => void complete()} disabled={busy}>
               {busy ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : null}
               Complete result
             </Button>
           ) : null}
-          {order.status === 'ordered' || order.status === 'collected' ? (
+          {(order.status === 'ordered' || order.status === 'collected') && canCancel ? (
             <Button size="sm" variant="ghost" onClick={() => void cancel()} disabled={busy}>
               Cancel order
             </Button>
+          ) : null}
+          {!canCollect && order.status === 'ordered' ? (
+            <p className="text-xs text-text-muted">Awaiting laboratory collection.</p>
+          ) : null}
+          {!canResult && order.status === 'collected' ? (
+            <p className="text-xs text-text-muted">Awaiting laboratory result.</p>
           ) : null}
         </div>
       )}

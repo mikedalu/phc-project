@@ -3,6 +3,7 @@ import { createRoute, Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, Loader2, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Route as rootRoute } from '@/routes/__root';
+import { requireAnyRole } from '@/features/auth/require-role';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/ui/form-field';
@@ -20,6 +21,7 @@ import { humanError } from '@/lib/errors';
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: '/patients/family',
+  beforeLoad: () => requireAnyRole(['front_desk', 'admin']),
   component: FamilyPage,
 });
 
@@ -128,7 +130,10 @@ function FamilyPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/patients" className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text">
+      <Link
+        to="/patients"
+        className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text"
+      >
         <ArrowLeft aria-hidden="true" className="size-3.5" />
         Patients
       </Link>
@@ -141,7 +146,10 @@ function FamilyPage() {
       </header>
 
       {error ? (
-        <div role="alert" className="rounded-sm border border-danger/30 bg-danger-soft p-3 text-sm text-danger-fg">
+        <div
+          role="alert"
+          className="rounded-sm border border-danger/30 bg-danger-soft p-3 text-sm text-danger-fg"
+        >
           {error}
         </div>
       ) : null}
@@ -149,16 +157,28 @@ function FamilyPage() {
       <section className="grid max-w-3xl gap-4 rounded-lg border border-border/80 bg-surface shadow-card p-4 sm:grid-cols-2 sm:p-6">
         <FormField label="Family name" required>
           {(field) => (
-            <Input id={field.id} value={familyName} onChange={(e) => setFamilyName(e.target.value)} autoFocus />
+            <Input
+              id={field.id}
+              value={familyName}
+              onChange={(e) => setFamilyName(e.target.value)}
+              autoFocus
+            />
           )}
         </FormField>
         <FormField label="Phone">
           {(field) => (
-            <Input id={field.id} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <Input
+              id={field.id}
+              inputMode="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
           )}
         </FormField>
         <FormField label="Address" className="sm:col-span-2">
-          {(field) => <Input id={field.id} value={address} onChange={(e) => setAddress(e.target.value)} />}
+          {(field) => (
+            <Input id={field.id} value={address} onChange={(e) => setAddress(e.target.value)} />
+          )}
         </FormField>
       </section>
 
@@ -176,7 +196,10 @@ function FamilyPage() {
         </div>
 
         {members.map((member, index) => (
-          <div key={member.key} className="rounded-lg border border-border/80 bg-surface shadow-card p-4">
+          <div
+            key={member.key}
+            className="rounded-lg border border-border/80 bg-surface shadow-card p-4"
+          >
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium text-text">Member {index + 1}</p>
               <div className="flex items-center gap-3">
@@ -198,7 +221,9 @@ function FamilyPage() {
                     variant="ghost"
                     size="sm"
                     aria-label={`Remove member ${index + 1}`}
-                    onClick={() => setMembers((current) => current.filter((m) => m.key !== member.key))}
+                    onClick={() =>
+                      setMembers((current) => current.filter((m) => m.key !== member.key))
+                    }
                   >
                     <Trash2 aria-hidden="true" className="size-3.5" />
                   </Button>
@@ -230,7 +255,9 @@ function FamilyPage() {
                   <select
                     id={field.id}
                     value={member.gender}
-                    onChange={(e) => update(member.key, { gender: e.target.value as MemberDraft['gender'] })}
+                    onChange={(e) =>
+                      update(member.key, { gender: e.target.value as MemberDraft['gender'] })
+                    }
                     className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 text-md text-text"
                   >
                     <option value="female">Female</option>
@@ -286,7 +313,9 @@ function FamilyPage() {
               }
               className="mt-2 text-xs text-primary hover:underline"
             >
-              {member.ageMode === 'dob' ? 'No birth date? Enter an age instead' : 'Have a birth date? Enter it instead'}
+              {member.ageMode === 'dob'
+                ? 'No birth date? Enter an age instead'
+                : 'Have a birth date? Enter it instead'}
             </button>
           </div>
         ))}

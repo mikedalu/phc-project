@@ -137,7 +137,7 @@ export async function chargeNight(input: {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot bill a bed-day without a signed-in user.');
   const roles = useSession.getState().user?.roles ?? [];
-  if (!hasAnyRole(roles, ['doctor', 'nurse', 'cashier', 'admin'])) {
+  if (!hasAnyRole(roles, ['doctor', 'nurse', 'admin'])) {
     throw new Error('Your role cannot bill a bed-day.');
   }
 

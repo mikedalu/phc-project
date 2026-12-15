@@ -3,6 +3,7 @@ import { createRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { toast } from 'sonner';
 import { Route as rootRoute } from '@/routes/__root';
+import { requireAnyRole } from '@/features/auth/require-role';
 import { db } from '@/db';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +23,7 @@ import { hasAnyRole } from '@/features/auth/roles';
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: '/queue',
+  beforeLoad: () => requireAnyRole(['front_desk', 'nurse', 'doctor', 'admin']),
   component: QueuePage,
 });
 

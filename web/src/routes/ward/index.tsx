@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { BedDouble, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Route as rootRoute } from '@/routes/__root';
+import { requireAnyRole } from '@/features/auth/require-role';
 import { db } from '@/db';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,6 +25,7 @@ import type { AdmissionRow } from '@/db/types';
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: '/ward',
+  beforeLoad: () => requireAnyRole(['nurse', 'doctor', 'admin']),
   component: WardPage,
 });
 

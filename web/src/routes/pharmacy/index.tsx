@@ -4,6 +4,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Loader2, Pill } from 'lucide-react';
 import { toast } from 'sonner';
 import { Route as rootRoute } from '@/routes/__root';
+import { requireAnyRole } from '@/features/auth/require-role';
+import { useSession } from '@/features/auth/session';
+import { hasAnyRole } from '@/features/auth/roles';
 import { db } from '@/db';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,10 +24,14 @@ import { humanError } from '@/lib/errors';
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: '/pharmacy',
+  beforeLoad: () => requireAnyRole(['pharmacist', 'doctor', 'nurse', 'admin']),
   component: PharmacyPage,
 });
 
 function PharmacyPage() {
+  const roles = useSession((s) => s.user?.roles ?? []);
+  const canDispense = hasAnyRole(roles, ['pharmacist', 'admin']);
+  const canCancel = hasAnyRole(roles, ['pharmacist', 'doctor', 'admin']);
   const prescriptions = useLiveQuery(() => db.prescriptions.toArray(), [], []);
   const items = useLiveQuery(() => db.prescription_items.toArray(), [], []);
   const patients = useLiveQuery(() => db.patients.toArray(), [], []);
@@ -51,6 +58,8 @@ function PharmacyPage() {
       patientName={nameFor(rx.patientId)}
       lines={items.filter((i) => i.prescriptionId === rx.id)}
       dispenseItems={dispenseItems}
+      canDispense={canDispense}
+      canCancel={canCancel}
     />
   );
 
@@ -135,11 +144,15 @@ function RxCard({
   patientName,
   lines,
   dispenseItems,
+  canDispense,
+  canCancel,
 }: {
   rx: PrescriptionRow;
   patientName: string;
   lines: PrescriptionItemRow[];
   dispenseItems: DispenseItemRow[];
+  canDispense: boolean;
+  canCancel: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
@@ -154,7 +167,7 @@ function RxCard({
   const remainingFor = (line: PrescriptionItemRow) =>
     Math.max(0, Number(line.quantityPrescribed) - dispensedFor(line.id));
 
-  const canDispense = rx.status === 'paid' || rx.status === 'partially_dispensed';
+  const stageReady = rx.status === 'paid' || rx.status === 'partially_dispensed';
 
   const dispense = async () => {
     setBusy(true);
@@ -229,7 +242,7 @@ function RxCard({
                     : `${line.quantityPrescribed} dispensed`}
                 </span>
               </div>
-              {canDispense && remaining > 0 ? (
+              {canDispense && stageReady && remaining > 0 ? (
                 <label className="mt-1 flex items-center gap-2">
                   <span className="text-text-muted">Dispense qty</span>
                   <Input
@@ -252,15 +265,17 @@ function RxCard({
       </ul>
 
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {canDispense ? (
+        {stageReady && canDispense ? (
           <Button size="sm" onClick={() => void dispense()} disabled={busy}>
             {busy ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : null}
             {rx.status === 'partially_dispensed' ? 'Dispense remaining' : 'Dispense'}
           </Button>
         ) : (
-          <p className="text-xs text-warning-fg">Waiting for the cashier.</p>
+          <p className="text-xs text-warning-fg">
+            {stageReady ? 'Waiting for the pharmacist.' : 'Waiting for the cashier.'}
+          </p>
         )}
-        {rx.status !== 'dispensed' && rx.status !== 'cancelled' ? (
+        {canCancel && rx.status !== 'dispensed' && rx.status !== 'cancelled' ? (
           <Button size="sm" variant="ghost" onClick={() => setShowCancel((value) => !value)}>
             Cancel
           </Button>

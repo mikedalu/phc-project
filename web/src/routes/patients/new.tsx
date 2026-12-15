@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { AlertTriangle, ArrowLeft, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Route as rootRoute } from '@/routes/__root';
+import { requireAnyRole } from '@/features/auth/require-role';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/ui/form-field';
@@ -32,6 +33,7 @@ import { humanError } from '@/lib/errors';
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: '/patients/new',
+  beforeLoad: () => requireAnyRole(['front_desk', 'nurse', 'doctor', 'admin']),
   validateSearch: (search: Record<string, unknown>): { emergency?: boolean } => ({
     emergency:
       search.emergency === true || search.emergency === '1' || search.emergency === 'true'

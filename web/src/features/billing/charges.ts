@@ -190,7 +190,7 @@ export async function raiseTariffCharge(input: {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot raise a charge without a signed-in user.');
   const roles = useSession.getState().user?.roles ?? [];
-  if (!hasAnyRole(roles, ['front_desk', 'nurse', 'doctor', 'cashier', 'admin'])) {
+  if (!hasAnyRole(roles, ['front_desk', 'cashier', 'admin'])) {
     throw new Error('Your role cannot raise a charge.');
   }
   if (!Number.isFinite(input.quantity) || input.quantity <= 0) {
