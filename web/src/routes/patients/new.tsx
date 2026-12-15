@@ -194,7 +194,7 @@ function NewPatientPage() {
   });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Link
         to="/patients"
         className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text"
@@ -273,7 +273,7 @@ function NewPatientPage() {
         onSubmit={onSubmit}
         noValidate
         aria-busy={saving}
-        className="grid max-w-3xl gap-5 rounded-md border border-border bg-surface p-4 sm:grid-cols-2 sm:p-6"
+        className="grid max-w-3xl gap-5 rounded-lg border border-border/80 bg-surface shadow-card p-4 sm:grid-cols-2 sm:p-6"
       >
         <FormField label="First name" required error={errors.firstName?.message}>
           {(field) => (
@@ -299,7 +299,7 @@ function NewPatientPage() {
             <select
               {...register('gender')}
               id={field.id}
-              className="h-9 w-full rounded-sm border border-border-strong bg-surface px-3 text-md text-text"
+              className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 text-md text-text"
             >
               <option value="female">Female</option>
               <option value="male">Male</option>
@@ -369,7 +369,7 @@ function NewPatientPage() {
             <select
               {...register('maritalStatus')}
               id={field.id}
-              className="h-9 w-full rounded-sm border border-border-strong bg-surface px-3 text-md text-text"
+              className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 text-md text-text"
             >
               <option value="">—</option>
               <option value="single">Single</option>

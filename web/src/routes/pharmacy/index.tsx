@@ -55,7 +55,7 @@ function PharmacyPage() {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-text">Pharmacy</h1>
         <p className="mt-1 text-sm text-text-muted">
@@ -74,8 +74,8 @@ function PharmacyPage() {
         </Column>
       </div>
 
-      <section className="rounded-md border border-border bg-surface">
-        <h2 className="border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text">
+      <section className="rounded-lg border border-border/80 bg-surface shadow-card">
+        <h2 className="border-b border-border/70 px-4 py-3 text-sm font-semibold text-text">
           Dispensed &amp; cancelled ({done.length})
         </h2>
         <div className="divide-y divide-border">
@@ -115,8 +115,8 @@ function Column({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-md border border-border bg-surface">
-      <h2 className="flex items-center gap-2 border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card">
+      <h2 className="flex items-center gap-2 border-b border-border/70 px-4 py-3 text-sm font-semibold text-text">
         <Pill aria-hidden="true" className="size-4" />
         {title}
       </h2>

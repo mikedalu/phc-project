@@ -13,12 +13,12 @@ export function BrandMark({ className }: { className?: string }) {
       aria-hidden="true"
       className={cn(
         'relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-md',
-        'bg-spring-900 text-white shadow-subtle',
+        'bg-linear-to-br from-spring-800 to-spring-950 text-white shadow-sm ring-1 ring-spring-900/20',
         className,
       )}
     >
       <Cross className="size-5" strokeWidth={2.25} />
-      <span className="absolute -right-1 -bottom-1 size-3 rounded-full bg-spring-400/80 blur-[2px]" />
+      <span className="absolute -right-1 -bottom-1 size-3 rounded-full bg-spring-400/70 blur-[2px]" />
     </span>
   );
 }

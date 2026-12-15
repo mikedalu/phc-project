@@ -51,7 +51,7 @@ function WardPage() {
   }));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-text">Ward</h1>
         <p className="mt-1 text-sm text-text-muted">
@@ -60,7 +60,7 @@ function WardPage() {
         </p>
       </header>
 
-      <section className="rounded-md border border-border bg-surface p-4">
+      <section className="rounded-lg border border-border/80 bg-surface shadow-card p-4">
         <h2 className="text-sm font-medium text-text">Bed occupancy</h2>
         {occupancy.length === 0 ? (
           <p className="mt-2 text-sm text-text-muted">No occupied beds.</p>
@@ -86,8 +86,8 @@ function WardPage() {
         )}
       </section>
 
-      <section className="rounded-md border border-border bg-surface">
-        <h2 className="flex items-center gap-2 border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text">
+      <section className="rounded-lg border border-border/80 bg-surface shadow-card">
+        <h2 className="flex items-center gap-2 border-b border-border/70 px-4 py-3 text-sm font-semibold text-text">
           <BedDouble aria-hidden="true" className="size-4" />
           In the ward ({current.length})
         </h2>
@@ -161,8 +161,8 @@ function WardPage() {
         </div>
       </section>
 
-      <section className="rounded-md border border-border bg-surface">
-        <h2 className="border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text">
+      <section className="rounded-lg border border-border/80 bg-surface shadow-card">
+        <h2 className="border-b border-border/70 px-4 py-3 text-sm font-semibold text-text">
           Discharged ({discharged.length})
         </h2>
         <div className="divide-y divide-border">
@@ -456,7 +456,7 @@ function WardActions({ admission, nights }: { admission: AdmissionRow; nights: s
               value={dischargeSummary}
               onChange={(event) => setDischargeSummary(event.target.value)}
               rows={3}
-              className="w-full rounded-sm border border-border-strong bg-surface px-3 py-2 text-sm text-text"
+              className="w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 py-2 text-sm text-text"
               placeholder="Course in ward, treatment given, condition on discharge"
             />
           </label>
@@ -466,7 +466,7 @@ function WardActions({ admission, nights }: { admission: AdmissionRow; nights: s
               value={dischargePrescription}
               onChange={(event) => setDischargePrescription(event.target.value)}
               rows={2}
-              className="w-full rounded-sm border border-border-strong bg-surface px-3 py-2 text-sm text-text"
+              className="w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 py-2 text-sm text-text"
               placeholder="e.g. Artemether/Lumefantrine 4 tabs BD × 3 days"
             />
           </label>

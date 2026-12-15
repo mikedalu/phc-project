@@ -159,7 +159,7 @@ function PromptCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-md border border-border bg-surface p-3 shadow-modal">
+    <section className="rounded-lg border border-border/80 bg-surface p-3.5 shadow-modal">
       <div className="flex items-start gap-2">
         <span className="grid size-7 shrink-0 place-items-center rounded-sm bg-spring-50 text-spring-800">
           {icon}

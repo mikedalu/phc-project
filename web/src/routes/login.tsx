@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createRoute, redirect, useRouter } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, Loader2, LockKeyhole } from 'lucide-react';
+import { AlertCircle, Loader2, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { z } from 'zod';
 import { Route as rootRoute } from '@/routes/__root';
 import { BrandMark } from '@/components/BrandMark';
@@ -114,33 +114,43 @@ function LoginPage() {
   });
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-canvas p-4 sm:p-6">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <BrandMark />
-          <div>
-            <h1 className="text-lg font-semibold text-text">{HOSPITAL.name}</h1>
-            <p className="text-sm text-text-muted">
-              {HOSPITAL.tagline} · {HOSPITAL.systemName}
-            </p>
-          </div>
+    <div className="relative flex min-h-full items-center justify-center overflow-hidden p-4 sm:p-6">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-40 left-1/2 h-[28rem] w-[44rem] -translate-x-1/2 rounded-full bg-spring-200/35 blur-3xl"
+      />
+
+      <div className="relative w-full max-w-md">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <BrandMark className="size-12 rounded-lg" />
+          <h1 className="mt-4 text-xl font-semibold tracking-tight text-text">{HOSPITAL.name}</h1>
+          <p className="mt-1 text-sm text-text-muted">
+            {HOSPITAL.tagline} · {HOSPITAL.systemName}
+          </p>
         </div>
 
         <form
           onSubmit={onSubmit}
           noValidate
           aria-busy={submitting}
-          className="flex flex-col gap-5 rounded-md border border-border bg-surface p-5 shadow-card sm:p-6"
+          className="flex flex-col gap-5 rounded-xl border border-border/80 bg-surface/95 p-6 shadow-float backdrop-blur-sm sm:p-7"
         >
-          <div className="flex items-center gap-2">
-            <LockKeyhole aria-hidden="true" className="size-4 text-text-muted" />
-            <h2 className="text-md font-medium text-text">Sign in</h2>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="grid size-8 place-items-center rounded-md bg-primary-soft text-primary-700 ring-1 ring-primary-200/70">
+                <LockKeyhole aria-hidden="true" className="size-4" />
+              </span>
+              <div>
+                <h2 className="text-md font-semibold leading-tight text-text">Sign in</h2>
+                <p className="text-xs text-text-muted">Use your staff credentials to continue</p>
+              </div>
+            </div>
           </div>
 
           {offline ? (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-sm border border-warning/30 bg-warning-soft p-3 text-sm text-warning-fg"
+              className="flex items-start gap-2 rounded-md border border-warning/25 bg-warning-soft p-3 text-sm text-warning-fg"
             >
               <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               <span>
@@ -152,16 +162,17 @@ function LoginPage() {
           ) : null}
 
           {!offline && enrolledStaffNumber ? (
-            <p className="text-xs text-text-muted">
-              Offline sign-in on this device is set up for{' '}
-              <span className="font-mono">{enrolledStaffNumber}</span>.
+            <p className="flex items-center gap-1.5 rounded-md bg-surface-sunken px-3 py-2 text-xs text-text-muted">
+              <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0 text-primary-700" />
+              Offline sign-in is set up for{' '}
+              <span className="font-mono text-text-subtle">{enrolledStaffNumber}</span>
             </p>
           ) : null}
 
           {formError ? (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-sm border border-danger/30 bg-danger-soft p-3 text-sm text-danger-fg"
+              className="flex items-start gap-2 rounded-md border border-danger/25 bg-danger-soft p-3 text-sm text-danger-fg"
             >
               <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               <span>{formError}</span>

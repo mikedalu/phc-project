@@ -64,7 +64,7 @@ function HouseholdPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Link
         to="/patients"
         className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text"
@@ -97,7 +97,7 @@ function HouseholdPage() {
         </span>
       </header>
 
-      <section className="overflow-x-auto rounded-md border border-border bg-surface">
+      <section className="overflow-x-auto rounded-lg border border-border/80 bg-surface shadow-card">
         <table className="w-full min-w-[28rem] border-collapse text-left">
           <caption className="sr-only">Members of this household</caption>
           <thead>
@@ -151,7 +151,7 @@ function HouseholdPage() {
         </table>
       </section>
 
-      <section className="rounded-md border border-border bg-surface p-4">
+      <section className="rounded-lg border border-border/80 bg-surface shadow-card p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-medium text-text">Family balance</h2>

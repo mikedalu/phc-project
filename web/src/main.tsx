@@ -89,7 +89,16 @@ async function bootstrap(): Promise<void> {
       </QueryClientProvider>
       {/* One toaster for the whole app, positioned away from the action bar so
           it never covers the primary button. */}
-      <Toaster position="top-right" richColors closeButton />
+      <Toaster
+        position="top-right"
+        richColors
+        closeButton
+        toastOptions={{
+          classNames: {
+            toast: 'rounded-lg border border-border/80 font-sans shadow-float',
+          },
+        }}
+      />
     </StrictMode>,
   );
 }

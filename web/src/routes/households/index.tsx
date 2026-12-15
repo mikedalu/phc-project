@@ -43,7 +43,7 @@ function HouseholdListPage() {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-text">Households</h1>
         <p className="mt-1 text-sm text-text-muted">
@@ -62,7 +62,7 @@ function HouseholdListPage() {
         />
       </div>
 
-      <div className="overflow-x-auto rounded-md border border-border bg-surface">
+      <div className="overflow-x-auto rounded-lg border border-border/80 bg-surface shadow-card">
         <table className="w-full min-w-[28rem] border-collapse text-left">
           <caption className="sr-only">Households registered on this device</caption>
           <thead>

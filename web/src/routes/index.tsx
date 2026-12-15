@@ -3,6 +3,7 @@ import { createRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowRight,
+  ArrowUpRight,
   Banknote,
   BedDouble,
   ClipboardList,
@@ -235,16 +236,24 @@ function DashboardPage() {
   return (
     <div className="space-y-8">
       {/* ── Shift command banner ─────────────────────────────────────── */}
-      <section className="relative overflow-hidden rounded-lg border border-spring-100 bg-linear-to-br from-spring-50 via-surface to-slate-100 p-5 shadow-card sm:p-8">
+      <section className="relative overflow-hidden rounded-xl border border-border/80 bg-surface/90 p-5 shadow-card backdrop-blur-sm sm:p-7">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-spring-200/40 blur-3xl"
+          className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-linear-to-r from-spring-600 via-spring-400 to-info"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-spring-100/60 blur-3xl"
         />
         <div className="relative">
-          <p className="text-xs font-semibold uppercase tracking-wide text-spring-800">
-            Welcome to {HOSPITAL.name}
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-text sm:text-4xl">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-spring-800">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-spring-500" />
+              {HOSPITAL.name}
+            </p>
+            <p className="text-xs font-medium text-text-muted">{todayLabel()}</p>
+          </div>
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-text sm:text-4xl">
             {greeting()}, {user?.displayName ?? 'there'}.
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-text-muted">
@@ -253,21 +262,21 @@ function DashboardPage() {
             {queue.length === 1 ? '' : 's'} · everything below is live from this device
           </p>
 
-          <div className="mt-5 flex flex-col gap-3 xl:flex-row xl:items-center">
+          <div className="mt-6 flex flex-col gap-3 xl:flex-row xl:items-center">
             <button
               type="button"
               onClick={openPalette}
               className={cn(
-                'group flex min-h-11 w-full max-w-xl items-center gap-3 rounded-md',
-                'border border-border-strong bg-surface px-4 text-left shadow-subtle',
-                'transition-colors duration-100 hover:border-spring-600',
+                'group flex min-h-11 w-full max-w-xl items-center gap-3 rounded-lg',
+                'border border-border-strong bg-surface px-4 text-left shadow-xs',
+                'transition-all duration-100 hover:border-spring-600 hover:shadow-sm',
               )}
             >
               <Search aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
               <span className="flex-1 truncate text-sm text-text-muted">
                 Search patient ID, phone or name…
               </span>
-              <kbd className="hidden rounded-xs border border-border bg-surface-sunken px-1.5 py-0.5 font-mono text-xs text-text-muted sm:inline">
+              <kbd className="hidden rounded-sm border border-border bg-surface-sunken px-1.5 py-0.5 font-mono text-[11px] text-text-muted sm:inline">
                 Ctrl K
               </kbd>
             </button>
@@ -276,7 +285,7 @@ function DashboardPage() {
               <Button onClick={() => void navigate({ to: focus.to })}>
                 <FocusIcon aria-hidden="true" className="size-4" />
                 {focus.label}
-                <kbd className="ml-1 hidden rounded-xs bg-white/15 px-1 font-mono text-xs text-white/90 lg:inline">
+                <kbd className="ml-1 hidden rounded-sm bg-white/15 px-1.5 py-0.5 font-mono text-[11px] text-white/90 lg:inline">
                   {focus.shortcut}
                 </kbd>
               </Button>
@@ -309,13 +318,13 @@ function DashboardPage() {
           title="Facility pulse"
           description="Live counts from this workstation's local replica"
           trailing={
-            <span className="inline-flex items-center gap-1.5 text-xs text-text-muted">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-spring-400" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-xs font-medium text-success-fg ring-1 ring-inset ring-success/15">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-spring-500" />
               Live on this device
             </span>
           }
         />
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {pulse.map((card) => (
             <PulseCard key={card.label} {...card} />
           ))}
@@ -329,7 +338,7 @@ function DashboardPage() {
           title="Department workstations"
           description="Fast access to the work this facility runs on"
         />
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {departments.map((department) => (
             <DepartmentTile
               key={department.name}
@@ -345,13 +354,13 @@ function DashboardPage() {
         aria-labelledby="attention-heading"
         className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
       >
-        <div className="rounded-lg border border-border bg-surface p-4 shadow-subtle">
+        <div className="rounded-lg border border-border/80 bg-surface/90 p-5 shadow-card backdrop-blur-sm">
           <SectionHeading
             id="attention-heading"
             title="Needs attention"
             description="The counts staff ask about at handover"
           />
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
             <AttentionRow label="Specimens to collect" value={toCollect} to="/lab" />
             <AttentionRow label="Results to enter" value={awaitingResult} to="/lab" />
             <AttentionRow label="Prescriptions ready" value={toDispense} to="/pharmacy" />
@@ -361,19 +370,19 @@ function DashboardPage() {
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-lg border border-border bg-surface p-4 shadow-subtle">
+        <div className="flex flex-col justify-between rounded-lg border border-border/80 bg-linear-to-br from-surface via-surface to-spring-50/70 p-5 shadow-card">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-text-muted">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-text-muted">
               Outstanding balance
             </p>
-            <p className="mt-1 text-2xl font-semibold tnum text-text">
+            <p className="mt-2 text-3xl font-semibold leading-tight tnum tracking-tight text-text">
               {formatMoney(outstandingMinor)}
             </p>
             <p className="mt-1 text-xs text-text-muted">Active charges not yet settled</p>
           </div>
           <Link
             to="/billing"
-            className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+            className="mt-5 inline-flex items-center gap-1.5 self-start rounded-md bg-surface px-3 py-2 text-sm font-medium text-primary shadow-xs ring-1 ring-border transition-colors duration-100 hover:bg-primary-soft hover:ring-primary-200"
           >
             Open billing
             <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -398,10 +407,10 @@ function SectionHeading({
   return (
     <div className="flex flex-wrap items-end justify-between gap-2">
       <div>
-        <h2 id={id} className="text-lg font-semibold tracking-tight text-text">
+        <h2 id={id} className="text-md font-semibold tracking-tight text-text">
           {title}
         </h2>
-        <p className="mt-0.5 text-sm text-text-muted">{description}</p>
+        <p className="mt-0.5 text-xs text-text-muted">{description}</p>
       </div>
       {trailing}
     </div>
@@ -411,9 +420,9 @@ function SectionHeading({
 type PulseTone = 'spring' | 'info' | 'warning' | 'neutral';
 
 const PULSE_TONES: Record<PulseTone, string> = {
-  spring: 'bg-spring-50 text-spring-900 ring-spring-200',
-  info: 'bg-info-soft text-info-fg ring-info-soft',
-  warning: 'bg-warning-soft text-warning-fg ring-warning-soft',
+  spring: 'bg-spring-50 text-spring-800 ring-spring-200/80',
+  info: 'bg-info-soft text-info-fg ring-info/15',
+  warning: 'bg-warning-soft text-warning-fg ring-warning/15',
   neutral: 'bg-surface-sunken text-text-subtle ring-border',
 };
 
@@ -436,20 +445,33 @@ function PulseCard({
     <Link
       to={to}
       className={cn(
-        'group rounded-lg border border-border bg-surface p-4 shadow-subtle',
-        'transition-colors duration-100 hover:border-spring-200 hover:bg-spring-50/30',
+        'group rounded-lg border border-border/80 bg-surface/90 p-4 shadow-card backdrop-blur-sm',
+        'transition-all duration-150 ease-standard hover:-translate-y-0.5 hover:border-spring-300 hover:shadow-float',
       )}
     >
       <span className="flex items-start justify-between gap-3">
-        <span className="text-xs font-medium uppercase tracking-wide text-text-muted">{label}</span>
-        <span className={cn('grid size-8 place-items-center rounded-sm ring-1', PULSE_TONES[tone])}>
+        <span className="text-xs font-semibold uppercase tracking-[0.1em] text-text-muted">
+          {label}
+        </span>
+        <span
+          className={cn(
+            'grid size-9 place-items-center rounded-md ring-1 transition-colors duration-100',
+            PULSE_TONES[tone],
+          )}
+        >
           <Icon aria-hidden="true" className="size-4" />
         </span>
       </span>
-      <span className="mt-2 block text-3xl font-semibold leading-tight tnum text-text">
-        {value}
+      <span className="mt-3 flex items-end justify-between gap-2">
+        <span className="block text-3xl font-semibold leading-none tnum tracking-tight text-text">
+          {value}
+        </span>
+        <ArrowUpRight
+          aria-hidden="true"
+          className="size-4 text-grey-400 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+        />
       </span>
-      <span className="mt-1 block text-xs tnum text-text-muted">{detail}</span>
+      <span className="mt-2 block text-xs tnum text-text-muted">{detail}</span>
     </Link>
   );
 }
@@ -471,7 +493,7 @@ function DepartmentTile({ department, allowed }: { department: Department; allow
       <div
         aria-disabled="true"
         title={`Your role cannot open ${department.name}.`}
-        className="flex min-h-24 cursor-not-allowed flex-col justify-between gap-3 rounded-lg border border-border bg-surface/60 p-4 opacity-60"
+        className="flex min-h-24 cursor-not-allowed flex-col justify-between gap-3 rounded-lg border border-border/80 bg-surface/50 p-4 opacity-60"
       >
         <span className="flex items-start justify-between gap-2">
           <span className="grid size-9 place-items-center rounded-md bg-surface-sunken text-text-muted">
@@ -491,22 +513,23 @@ function DepartmentTile({ department, allowed }: { department: Department; allow
     <Link
       to={department.to}
       className={cn(
-        'group flex min-h-24 flex-col justify-between gap-3 rounded-lg border border-border bg-surface p-4',
-        'shadow-subtle transition-colors duration-100 hover:border-spring-200 hover:bg-spring-50/30',
+        'group flex min-h-24 flex-col justify-between gap-3 rounded-lg border border-border/80 bg-surface/90 p-4',
+        'shadow-card backdrop-blur-sm transition-all duration-150 ease-standard',
+        'hover:-translate-y-0.5 hover:border-spring-300 hover:shadow-float',
       )}
     >
       <span className="flex items-start justify-between gap-2">
-        <span className="grid size-9 place-items-center rounded-md bg-spring-50 text-spring-800 ring-1 ring-spring-100">
+        <span className="grid size-9 place-items-center rounded-md bg-spring-50 text-spring-800 ring-1 ring-spring-200/70 transition-colors duration-100 group-hover:bg-spring-100">
           <Icon aria-hidden="true" className="size-4" />
         </span>
         {department.badge !== undefined ? (
-          <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-xs font-medium tnum text-text-muted">
+          <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-xs font-semibold tnum text-text-subtle ring-1 ring-border">
             {department.badge}
           </span>
         ) : null}
       </span>
       <span>
-        <span className="block text-sm font-semibold text-text group-hover:text-spring-900">
+        <span className="flex items-center gap-1 text-sm font-semibold text-text group-hover:text-spring-900">
           {department.name}
         </span>
         <span className="mt-0.5 block text-xs text-text-muted">{department.description}</span>
@@ -519,12 +542,12 @@ function AttentionRow({ label, value, to }: { label: string; value: number; to: 
   return (
     <Link
       to={to}
-      className="flex items-center justify-between gap-3 rounded-sm border border-border px-3 py-2 text-sm transition-colors duration-100 hover:bg-surface-sunken"
+      className="flex items-center justify-between gap-3 rounded-md border border-border/80 bg-surface px-3 py-2.5 text-sm transition-colors duration-100 hover:border-spring-300 hover:bg-spring-50/40"
     >
       <span className="text-text-subtle">{label}</span>
       <span
         className={cn(
-          'rounded-full px-2 py-0.5 text-xs font-medium tnum',
+          'min-w-6 rounded-full px-2 py-0.5 text-center text-xs font-semibold tnum',
           value > 0 ? 'bg-warning-soft text-warning-fg' : 'bg-surface-sunken text-text-muted',
         )}
       >
@@ -619,6 +642,15 @@ function greeting(): string {
   if (hour < 12) return 'Good morning';
   if (hour < 17) return 'Good afternoon';
   return 'Good evening';
+}
+
+function todayLabel(): string {
+  return new Date().toLocaleDateString(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 function formatMoney(minor: number): string {

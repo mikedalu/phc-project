@@ -48,7 +48,7 @@ function LabWorklistPage() {
   const done = orders.filter((o) => o.status === 'resulted');
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-text">Laboratory</h1>
         <p className="mt-1 text-sm text-text-muted">
@@ -58,8 +58,8 @@ function LabWorklistPage() {
       </header>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-md border border-border bg-surface">
-          <h2 className="flex items-center gap-2 border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text">
+        <section className="rounded-lg border border-border/80 bg-surface shadow-card">
+          <h2 className="flex items-center gap-2 border-b border-border/70 px-4 py-3 text-sm font-semibold text-text">
             <FlaskConical aria-hidden="true" className="size-4" />
             Collect specimen ({toCollect.length})
           </h2>
@@ -79,8 +79,8 @@ function LabWorklistPage() {
           </div>
         </section>
 
-        <section className="rounded-md border border-border bg-surface">
-          <h2 className="flex items-center gap-2 border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text">
+        <section className="rounded-lg border border-border/80 bg-surface shadow-card">
+          <h2 className="flex items-center gap-2 border-b border-border/70 px-4 py-3 text-sm font-semibold text-text">
             Awaiting result ({toResult.length})
           </h2>
           <div className="space-y-2 p-2">
@@ -100,8 +100,8 @@ function LabWorklistPage() {
         </section>
       </div>
 
-      <section className="rounded-md border border-border bg-surface">
-        <h2 className="border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text">
+      <section className="rounded-lg border border-border/80 bg-surface shadow-card">
+        <h2 className="border-b border-border/70 px-4 py-3 text-sm font-semibold text-text">
           Reported ({done.length})
         </h2>
         <div className="divide-y border-border">
@@ -353,7 +353,7 @@ function ResultForm({ order, onDone }: { order: LabOrderRow; onDone: () => void 
           <select
             value={abnormalFlag}
             onChange={(e) => setAbnormalFlag(e.target.value as typeof abnormalFlag)}
-            className="h-8 rounded-sm border border-border-strong bg-surface px-2 text-sm text-text"
+            className="h-8 rounded-md border border-border-strong bg-surface shadow-xs px-2 text-sm text-text"
           >
             <option value="">No flag</option>
             <option value="normal">Normal</option>

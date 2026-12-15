@@ -147,21 +147,22 @@
   --spacing-control: 2.25rem;  /* 36px default control height */
   --spacing-touch:   2.75rem;  /* 44px minimum interactive target */
 
-  /* ---------- Radii: restrained. Clinical software is not a phone app. ---------- */
-  --radius-xs:   0.125rem; /* 2px tags, pills-in-table */
-  --radius-sm:   0.25rem;  /* 4px inputs, buttons, badges */
-  --radius-md:   0.375rem; /* 6px cards, popovers */
-  --radius-lg:   0.5rem;   /* 8px modals, drawers */
+  /* ---------- Radii: restrained but contemporary. Clinical software is not a phone app. ---------- */
+  --radius-xs:   0.25rem;  /* 4px tags, pills-in-table */
+  --radius-sm:   0.375rem; /* 6px compact controls, nested rows */
+  --radius-md:   0.625rem; /* 10px inputs, buttons, cards, popovers */
+  --radius-lg:   0.875rem; /* 14px modals, drawers, feature panels */
+  --radius-xl:   1.125rem; /* 18px hero surfaces */
   --radius-full: 9999px;   /* avatars, status dots only */
 
-  /* ---------- Shadows: three levels plus the brand elevation names ---------- */
-  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
-  --shadow-md: 0 1px 3px 0 rgb(15 23 42 / 0.08), 0 1px 2px -1px rgb(15 23 42 / 0.06);
-  --shadow-lg: 0 8px 24px -6px rgb(15 23 42 / 0.12), 0 2px 6px -2px rgb(15 23 42 / 0.08);
-  --shadow-subtle: 0 1px 2px 0 rgb(15 23 42 / 0.05);
-  --shadow-card:   0 1px 3px 0 rgb(15 23 42 / 0.08), 0 1px 2px -1px rgb(15 23 42 / 0.08);
-  --shadow-float:  0 10px 15px -3px rgb(15 23 42 / 0.08), 0 4px 6px -4px rgb(15 23 42 / 0.04);
-  --shadow-modal:  0 20px 25px -5px rgb(15 23 42 / 0.1), 0 8px 10px -6px rgb(15 23 42 / 0.1);
+  /* ---------- Shadows: soft, low-contrast elevation ---------- */
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-md: 0 2px 6px -1px rgb(15 23 42 / 0.07), 0 1px 2px -1px rgb(15 23 42 / 0.05);
+  --shadow-lg: 0 16px 32px -12px rgb(15 23 42 / 0.14), 0 4px 10px -4px rgb(15 23 42 / 0.06);
+  --shadow-subtle: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-card:   0 1px 2px 0 rgb(15 23 42 / 0.04), 0 4px 12px -6px rgb(15 23 42 / 0.07);
+  --shadow-float:  0 12px 28px -10px rgb(15 23 42 / 0.12), 0 4px 10px -4px rgb(15 23 42 / 0.05);
+  --shadow-modal:  0 24px 48px -12px rgb(15 23 42 / 0.18), 0 8px 16px -8px rgb(15 23 42 / 0.08);
 
   /* ---------- Border widths ---------- */
   --border-hairline: 1px; /* every default border */

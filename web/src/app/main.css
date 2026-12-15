@@ -27,12 +27,40 @@ body,
 body {
   margin: 0;
   background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(1100px 520px at 12% -12%, color-mix(in srgb, var(--color-spring-100) 65%, transparent), transparent 62%),
+    radial-gradient(900px 460px at 100% -8%, color-mix(in srgb, var(--color-info-50) 65%, transparent), transparent 58%);
+  background-attachment: fixed;
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--leading-normal);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: var(--color-spring-200);
+  color: var(--color-spring-950);
+}
+
+/* Slim, quiet scrollbars keep dense tables from feeling heavy on Windows. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-grey-300) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-color: var(--color-grey-300);
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-grey-400);
 }
 
 /* Focus rings are never removed. This is a keyboard-first data-entry

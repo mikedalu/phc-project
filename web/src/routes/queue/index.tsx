@@ -25,10 +25,10 @@ export const Route = createRoute({
   component: QueuePage,
 });
 
-const COLUMNS: Array<{ stages: string[]; title: string }> = [
-  { stages: ['registered'], title: 'Waiting for vitals' },
-  { stages: ['vitals_done', 'awaiting_doctor'], title: 'Waiting for doctor' },
-  { stages: ['in_consultation'], title: 'In consultation' },
+const COLUMNS: Array<{ stages: string[]; title: string; dot: string }> = [
+  { stages: ['registered'], title: 'Waiting for vitals', dot: 'bg-spring-500' },
+  { stages: ['vitals_done', 'awaiting_doctor'], title: 'Waiting for doctor', dot: 'bg-info' },
+  { stages: ['in_consultation'], title: 'In consultation', dot: 'bg-warning-600' },
   {
     stages: [
       'awaiting_lab',
@@ -40,6 +40,7 @@ const COLUMNS: Array<{ stages: string[]; title: string }> = [
       'admitted',
     ],
     title: 'Elsewhere',
+    dot: 'bg-grey-400',
   },
 ];
 
@@ -57,13 +58,19 @@ function QueuePage() {
   };
 
   return (
-    <div className="space-y-5">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-text">Queue</h1>
-        <p className="mt-1 text-sm text-text-muted">
-          {encounters.length} active {encounters.length === 1 ? 'visit' : 'visits'} · live from this
-          device
-        </p>
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-text">Queue</h1>
+          <p className="mt-1 text-sm text-text-muted">
+            <span className="tnum">{encounters.length}</span> active{' '}
+            {encounters.length === 1 ? 'visit' : 'visits'} · live from this device
+          </p>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-xs font-medium text-success-fg ring-1 ring-inset ring-success/15">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-spring-500" />
+          Live board
+        </span>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-4">
@@ -73,16 +80,24 @@ function QueuePage() {
             .sort((a, b) => b.priority - a.priority || a.queuedAt.localeCompare(b.queuedAt));
 
           return (
-            <section key={column.title} className="rounded-md border border-border bg-surface">
-              <h2 className="flex items-center justify-between border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text">
-                {column.title}
-                <span className="rounded-xs bg-surface px-1.5 py-0.5 text-xs text-text-muted">
+            <section
+              key={column.title}
+              className="rounded-lg border border-border/80 bg-surface/80 shadow-card backdrop-blur-sm"
+            >
+              <h2 className="flex items-center justify-between gap-2 border-b border-border/70 px-4 py-3 text-sm font-semibold text-text">
+                <span className="flex items-center gap-2">
+                  <span aria-hidden="true" className={cn('size-2 rounded-full', column.dot)} />
+                  {column.title}
+                </span>
+                <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-xs font-semibold tnum text-text-subtle ring-1 ring-border">
                   {items.length}
                 </span>
               </h2>
-              <div className="space-y-2 p-2">
+              <div className="space-y-2 p-2.5">
                 {items.length === 0 ? (
-                  <p className="px-2 py-6 text-center text-xs text-text-muted">Nobody here.</p>
+                  <p className="rounded-md border border-dashed border-border px-3 py-8 text-center text-xs text-text-muted">
+                    Nobody here.
+                  </p>
                 ) : null}
                 {items.map((encounter) => (
                   <QueueCard
@@ -142,8 +157,10 @@ function QueueCard({ encounter, patientName }: { encounter: EncounterRow; patien
   return (
     <article
       className={cn(
-        'rounded-sm border p-2.5',
-        encounter.priority > 0 ? 'border-danger/40 bg-danger-soft/40' : 'border-border',
+        'rounded-md border p-3 shadow-xs transition-all duration-100',
+        encounter.priority > 0
+          ? 'border-danger/30 bg-danger-50/70 shadow-danger/5'
+          : 'border-border/80 bg-surface hover:border-spring-300 hover:shadow-sm',
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -151,13 +168,13 @@ function QueueCard({ encounter, patientName }: { encounter: EncounterRow; patien
           <Link
             to="/patients/$id"
             params={{ id: encounter.patientId }}
-            className="block truncate text-sm font-medium text-primary hover:underline"
+            className="block truncate text-sm font-semibold text-text transition-colors duration-100 hover:text-primary"
           >
             {patientName}
           </Link>
-          <p className="font-mono text-xs text-text-muted">{encounter.visitNumber}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="rounded-xs bg-surface-sunken px-1.5 py-0.5 text-text-muted">
+          <p className="font-mono text-[11px] text-text-muted">{encounter.visitNumber}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-[11px] font-medium capitalize text-text-subtle">
               {encounter.encounterType.replaceAll('_', ' ')}
             </span>
             {encounter.chiefComplaint ? (
@@ -168,7 +185,7 @@ function QueueCard({ encounter, patientName }: { encounter: EncounterRow; patien
           </div>
         </div>
         {encounter.priority > 0 ? (
-          <span className="rounded-xs bg-danger px-1.5 py-0.5 text-xs font-medium text-text-inverse">
+          <span className="rounded-full bg-danger px-2 py-0.5 text-[11px] font-semibold text-text-inverse shadow-xs">
             {encounter.priority === 2 ? 'Emergency' : 'Urgent'}
           </span>
         ) : null}
@@ -325,7 +342,7 @@ function VitalsForm({ encounter, onDone }: { encounter: EncounterRow; onDone: ()
   );
 
   return (
-    <div className="mt-2 space-y-2 rounded-sm bg-surface-sunken p-2">
+    <div className="mt-3 space-y-3 rounded-md border border-border/80 bg-surface-sunken/70 p-3">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {field('bpSystolic', 'Systolic', 'mmHg', true)}
         {field('bpDiastolic', 'Diastolic', 'mmHg')}
@@ -336,7 +353,7 @@ function VitalsForm({ encounter, onDone }: { encounter: EncounterRow; onDone: ()
         {field('heightCm', 'Height', 'cm')}
         {field('weightKg', 'Weight', 'kg')}
       </div>
-      <div className="flex gap-2">
+      <div className="flex gap-2 border-t border-border/70 pt-3">
         <Button size="sm" onClick={() => void save()} disabled={saving}>
           Save vitals
         </Button>

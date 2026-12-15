@@ -151,7 +151,7 @@ function NewReferralPage() {
   if (issuedNumber) {
     const url = token ? `${window.location.origin}/r/${token}` : null;
     return (
-      <div className="space-y-5">
+      <div className="space-y-6">
         <Link
           to="/queue"
           className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text"
@@ -170,7 +170,7 @@ function NewReferralPage() {
           </p>
         </header>
 
-        <div className="flex flex-col items-center gap-4 rounded-md border border-border bg-surface p-4 sm:flex-row sm:items-start sm:p-6">
+        <div className="flex flex-col items-center gap-4 rounded-lg border border-border/80 bg-surface shadow-card p-4 sm:flex-row sm:items-start sm:p-6">
           {token ? (
             <canvas
               ref={canvasRef}
@@ -225,7 +225,7 @@ function NewReferralPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Link
         to="/queue"
         className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text"
@@ -241,7 +241,7 @@ function NewReferralPage() {
         </p>
       </header>
 
-      <section className="max-w-2xl space-y-3 rounded-md border border-border bg-surface p-5">
+      <section className="max-w-2xl space-y-3 rounded-lg border border-border/80 bg-surface shadow-card p-5">
         <FormField label="Refer to" required>
           {(field) => (
             <Input
@@ -291,7 +291,7 @@ function NewReferralPage() {
               id={field.id}
               value={urgency}
               onChange={(e) => setUrgency(e.target.value as typeof urgency)}
-              className="h-9 w-full rounded-sm border border-border-strong bg-surface px-3 text-md text-text"
+              className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 text-md text-text"
             >
               <option value="routine">Routine</option>
               <option value="urgent">Urgent</option>

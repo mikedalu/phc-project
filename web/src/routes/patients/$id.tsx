@@ -111,7 +111,7 @@ function PatientProfilePage() {
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Link
         to="/patients"
         className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text"
@@ -140,7 +140,7 @@ function PatientProfilePage() {
         </div>
       </header>
 
-      <section className="overflow-hidden rounded-md border border-border bg-surface">
+      <section className="overflow-hidden rounded-lg border border-border/80 bg-surface shadow-card">
         <dl className="divide-y divide-border">
           {rows.map(([label, value]) => (
             <div
@@ -196,7 +196,7 @@ function PatientProfilePage() {
           </div>
         </section>
       ) : canStartVisit ? (
-        <section className="rounded-md border border-border bg-surface p-4">
+        <section className="rounded-lg border border-border/80 bg-surface shadow-card p-4">
           <h2 className="text-sm font-medium text-text">Start a visit</h2>
           <p className="mt-1 text-sm text-text-muted">
             Add this patient to the triage queue with an encounter type, priority and chief
@@ -243,7 +243,7 @@ function VitalsTrend({ patientId }: { patientId: string }) {
     .slice(0, 10);
 
   return (
-    <section className="rounded-md border border-border bg-surface">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card">
       <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-4 py-2">
         <h2 className="text-sm font-medium text-text">Vitals</h2>
         <span className="text-xs text-text-muted">
@@ -342,7 +342,7 @@ function LabHistory({ patientId }: { patientId: string }) {
   const sorted = [...orders].sort((a, b) => b.orderedAt.localeCompare(a.orderedAt)).slice(0, 10);
 
   return (
-    <section className="rounded-md border border-border bg-surface">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card">
       <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-4 py-2">
         <h2 className="text-sm font-medium text-text">Laboratory</h2>
         <span className="text-xs text-text-muted">
@@ -412,7 +412,7 @@ function MedicationHistory({ patientId }: { patientId: string }) {
     .slice(0, 10);
 
   return (
-    <section className="rounded-md border border-border bg-surface">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card">
       <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-4 py-2">
         <h2 className="text-sm font-medium text-text">Medications</h2>
         <span className="text-xs text-text-muted">
@@ -491,7 +491,7 @@ function AdmissionHistory({ patientId }: { patientId: string }) {
   );
 
   return (
-    <section className="rounded-md border border-border bg-surface">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card">
       <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-4 py-2">
         <h2 className="text-sm font-medium text-text">Admissions</h2>
         <span className="text-xs text-text-muted">
@@ -626,7 +626,7 @@ function ReferralHistory({ patientId }: { patientId: string }) {
   };
 
   return (
-    <section className="rounded-md border border-border bg-surface">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card">
       <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-4 py-2">
         <h2 className="text-sm font-medium text-text">Referrals</h2>
         <span className="text-xs text-text-muted">
@@ -728,7 +728,7 @@ function ReferralHistory({ patientId }: { patientId: string }) {
                           <input
                             value={revokeReason}
                             onChange={(event) => setRevokeReason(event.target.value)}
-                            className="h-8 w-48 rounded-sm border border-border-strong bg-surface px-2 text-sm text-text"
+                            className="h-8 w-48 rounded-md border border-border-strong bg-surface shadow-xs px-2 text-sm text-text"
                             placeholder="Why is this referral cancelled?"
                           />
                         </label>
@@ -788,7 +788,7 @@ function VisitHistory({ patientId }: { patientId: string }) {
   );
 
   return (
-    <section className="rounded-md border border-border bg-surface">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card">
       <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-4 py-2">
         <h2 className="text-sm font-medium text-text">Visits &amp; diagnoses</h2>
         <span className="text-xs text-text-muted">
@@ -872,7 +872,7 @@ function BillingHistory({ patientId }: { patientId: string }) {
   const allocations = useVitalsQuery(() => db.payment_allocations.toArray(), [], []);
 
   return (
-    <section className="rounded-md border border-border bg-surface">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card">
       <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-4 py-2">
         <h2 className="text-sm font-medium text-text">Billing history</h2>
         <div className="flex items-center gap-3">

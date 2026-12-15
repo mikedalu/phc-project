@@ -133,11 +133,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [mobileNavOpen]);
 
   return (
-    <div className="flex min-h-full bg-canvas">
+    <div className="flex min-h-full">
       {/* ── Sidebar (desktop) ───────────────────────────────────── */}
       <aside
         data-print="hide"
-        className="hidden w-60 shrink-0 border-r border-border bg-surface md:flex md:flex-col"
+        className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-border/80 bg-surface/85 backdrop-blur-xl md:flex md:flex-col"
       >
         <SidebarPanel
           items={items}
@@ -151,13 +151,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* ── Mobile navigation drawer ────────────────────────────── */}
       {mobileNavOpen ? (
-        <div
-          data-print="hide"
-          className="fixed inset-0 z-(--z-index-modal-backdrop) md:hidden"
-        >
+        <div data-print="hide" className="fixed inset-0 z-(--z-index-modal-backdrop) md:hidden">
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-slate-950/40 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-slate-950/35 backdrop-blur-sm"
             onClick={() => setMobileNavOpen(false)}
           />
           <div
@@ -185,9 +182,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           data-print="hide"
-          className="sticky top-0 z-(--z-index-sticky) flex h-14 items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 backdrop-blur-sm sm:gap-3 sm:px-4"
+          className="sticky top-0 z-(--z-index-sticky) flex h-16 items-center justify-between gap-2 border-b border-border/70 bg-surface/80 px-3 backdrop-blur-xl sm:gap-3 sm:px-6"
         >
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Button
               variant="ghost"
               size="sm"
@@ -195,12 +192,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-label="Open navigation"
               aria-expanded={mobileNavOpen}
               aria-controls="mobile-navigation"
-              className="h-9 w-9 shrink-0 px-0 md:hidden"
+              className="size-9 shrink-0 px-0 md:hidden"
             >
               <Menu aria-hidden="true" className="size-5" />
             </Button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-text">{HOSPITAL.name}</p>
+              <p className="truncate text-sm font-semibold tracking-tight text-text">
+                {HOSPITAL.name}
+              </p>
               <p className="hidden truncate text-xs text-text-muted sm:block">
                 {HOSPITAL.tagline} · {HOSPITAL.systemName}
               </p>
@@ -214,31 +213,26 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={openPalette}
               aria-label="Global search (Ctrl K)"
               title="Global search (Ctrl K)"
-              className="h-8 gap-2 px-2 sm:px-2.5"
+              className="h-9 gap-2 rounded-lg border-border/80 bg-surface/80 px-2.5 shadow-xs sm:px-3"
             >
-              <Search aria-hidden="true" className="size-3.5" />
-              <span className="hidden lg:inline">Search</span>
-              <kbd className="hidden rounded-xs border border-border bg-surface-sunken px-1 font-mono text-xs text-text-muted md:inline">
+              <Search aria-hidden="true" className="size-3.5 text-text-muted" />
+              <span className="hidden text-text-muted lg:inline">Search patients…</span>
+              <kbd className="hidden rounded-sm border border-border bg-surface-sunken px-1.5 py-0.5 font-mono text-[11px] text-text-muted md:inline">
                 Ctrl K
               </kbd>
             </Button>
 
-            <SyncStatusIndicator />
+            <SyncStatusIndicator className="rounded-full px-2.5 py-1 ring-1 ring-inset ring-black/5" />
 
-            <div className="flex items-center gap-2 border-l border-border pl-2 sm:pl-3">
+            <div className="flex items-center gap-2.5 border-l border-border pl-2 sm:pl-3">
               <span className="hidden text-right lg:block">
-                <span className="block max-w-40 truncate text-xs font-medium text-text">
+                <span className="block max-w-40 truncate text-xs font-semibold leading-tight text-text">
                   {displayName}
                 </span>
-                <span className="block text-xs text-text-muted">{staffNumber}</span>
+                <span className="block text-[11px] leading-tight text-text-muted">{staffNumber}</span>
               </span>
-              {primaryRole ? (
-                <span className="hidden items-center rounded-full bg-spring-50 px-2 py-0.5 text-xs font-medium text-spring-900 ring-1 ring-spring-200 md:inline-flex">
-                  {primaryRole}
-                </span>
-              ) : null}
               <span
-                className="grid size-8 place-items-center rounded-full bg-spring-900 text-xs font-semibold text-white"
+                className="grid size-9 place-items-center rounded-full bg-linear-to-br from-spring-700 to-spring-900 text-xs font-semibold text-white shadow-sm ring-2 ring-surface"
                 title={displayName ? `${displayName} · ${primaryRole}` : undefined}
               >
                 <span aria-hidden="true">{initials(displayName)}</span>
@@ -254,7 +248,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {mustChangePassword ? (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/30 bg-warning-soft px-4 py-2 text-sm text-warning-fg"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/30 bg-warning-soft px-4 py-2.5 text-sm text-warning-fg sm:px-6"
           >
             <span className="flex items-center gap-2">
               <KeyRound aria-hidden="true" className="size-4 shrink-0" />
@@ -268,7 +262,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <GraceBanner />
 
-        <main className="mx-auto w-full max-w-[1600px] flex-1 p-3 pb-8 sm:p-5 lg:p-6">{children}</main>
+        <main className="mx-auto w-full max-w-[1600px] flex-1 px-3 pb-10 pt-5 sm:px-6 sm:pt-6 lg:px-8">
+          {children}
+        </main>
       </div>
 
       <CommandPalette />
@@ -301,68 +297,101 @@ function SidebarPanel({
 }) {
   return (
     <>
-      <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
-        <BrandMark className="size-8" />
+      <div className="flex h-16 items-center gap-3 px-4">
+        <BrandMark className="size-9" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold leading-tight text-text">{HOSPITAL.name}</p>
-          <p className="truncate text-xs leading-tight text-text-muted">{HOSPITAL.tagline}</p>
+          <p className="truncate text-sm font-semibold leading-tight tracking-tight text-text">
+            {HOSPITAL.name}
+          </p>
+          <p className="truncate text-[11px] leading-tight text-text-muted">{HOSPITAL.tagline}</p>
         </div>
         {onClose ? (
           <button
             type="button"
             onClick={onClose}
             aria-label="Close navigation"
-            className="grid size-9 shrink-0 place-items-center rounded-sm text-text-muted hover:bg-surface-sunken hover:text-text"
+            className="grid size-9 shrink-0 place-items-center rounded-md text-text-muted transition-colors duration-100 hover:bg-surface-sunken hover:text-text"
           >
             <X aria-hidden="true" className="size-5" />
           </button>
         ) : null}
       </div>
 
-      <nav className="flex-1 space-y-0.5 overflow-y-auto p-2" aria-label="Main">
-        {items.map(({ to, label, icon: Icon }) => {
-          const active = to === '/' ? pathname === '/' : pathname.startsWith(to);
-          return (
-            <Link
-              key={to}
-              to={to}
-              onClick={onNavigate}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'flex items-center gap-2.5 rounded-sm px-2.5 py-2',
-                'text-sm transition-colors duration-100',
-                active
-                  ? 'bg-primary-soft font-medium text-primary-fg'
-                  : 'text-text-subtle hover:bg-surface-sunken hover:text-text',
-              )}
-            >
-              <Icon aria-hidden="true" className="size-4 shrink-0" />
-              {label}
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="border-t border-border p-3">
-        <p className="truncate text-sm font-medium text-text">{displayName}</p>
-        <p className="truncate text-xs text-text-muted">
-          {staffNumber}
-          {roleName ? ` · ${roleName}` : ''}
+      <div className="px-3 pb-1 pt-2">
+        <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+          Workspace
         </p>
+        <nav className="space-y-0.5" aria-label="Main">
+          {items.map(({ to, label, icon: Icon }) => {
+            const active = to === '/' ? pathname === '/' : pathname.startsWith(to);
+            return (
+              <Link
+                key={to}
+                to={to}
+                onClick={onNavigate}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'group relative flex items-center gap-2.5 rounded-md px-3 py-2 text-sm',
+                  'transition-colors duration-100 ease-standard',
+                  active
+                    ? 'bg-primary-soft/80 font-semibold text-primary-fg shadow-xs ring-1 ring-primary-200/70'
+                    : 'font-medium text-text-subtle hover:bg-surface-sunken hover:text-text',
+                )}
+              >
+                {active ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-primary"
+                  />
+                ) : null}
+                <Icon
+                  aria-hidden="true"
+                  className={cn(
+                    'size-4 shrink-0 transition-colors duration-100',
+                    active ? 'text-primary-700' : 'text-grey-400 group-hover:text-text-subtle',
+                  )}
+                />
+                {label}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
 
-        <div className="mt-2 flex flex-wrap items-center gap-1">
-          <Link
-            to="/change-password"
-            onClick={onNavigate}
-            className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs text-text-muted hover:bg-surface-sunken hover:text-text"
-          >
-            <KeyRound aria-hidden="true" className="size-3.5" />
-            Change password
-          </Link>
-          <Button variant="ghost" size="sm" onClick={onSignOut} className="h-7 px-2 text-xs">
-            <LogOut aria-hidden="true" className="size-3.5" />
-            Sign out
-          </Button>
+      <div className="mt-auto border-t border-border/80 p-3">
+        <div className="rounded-lg border border-border/80 bg-surface-sunken/60 p-3">
+          <div className="flex items-center gap-2.5">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-linear-to-br from-spring-700 to-spring-900 text-xs font-semibold text-white">
+              {initials(displayName)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold leading-tight text-text">{displayName}</p>
+              <p className="truncate text-[11px] leading-tight text-text-muted">
+                {staffNumber}
+                {roleName ? ` · ${roleName}` : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-3 flex items-center gap-1 border-t border-border/70 pt-2">
+            <Link
+              to="/change-password"
+              onClick={onNavigate}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-sm px-2 py-1.5 text-xs font-medium text-text-muted transition-colors duration-100 hover:bg-surface hover:text-text"
+            >
+              <KeyRound aria-hidden="true" className="size-3.5" />
+              Password
+            </Link>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onSignOut}
+              className="h-7 flex-1 rounded-sm px-2 text-xs"
+            >
+              <LogOut aria-hidden="true" className="size-3.5" />
+              Sign out
+            </Button>
+          </div>
         </div>
       </div>
     </>
@@ -403,7 +432,7 @@ function GraceBanner() {
     return (
       <div
         role="alert"
-        className="flex items-start gap-2 border-b border-danger/30 bg-danger-soft px-4 py-2.5 text-sm text-danger-fg"
+        className="flex items-start gap-2 border-b border-danger/30 bg-danger-soft px-4 py-2.5 text-sm text-danger-fg sm:px-6"
       >
         <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         <span>
@@ -420,7 +449,7 @@ function GraceBanner() {
   return (
     <div
       role="status"
-      className="flex items-start gap-2 border-b border-warning/30 bg-warning-soft px-4 py-2.5 text-sm text-warning-fg"
+      className="flex items-start gap-2 border-b border-warning/30 bg-warning-soft px-4 py-2.5 text-sm text-warning-fg sm:px-6"
     >
       <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       <span>

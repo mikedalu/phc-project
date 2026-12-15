@@ -67,7 +67,7 @@ function ConsultationPage() {
   const readOnly = encounter.status !== 'active' || encounter.workflowStage === 'closed';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Link
         to="/queue"
         className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text"
@@ -196,7 +196,7 @@ function DiagnosisPanel({
   };
 
   return (
-    <section className="rounded-md border border-border bg-surface">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card">
       <h2 className="flex items-center gap-2 border-b border-border bg-surface-sunken px-4 py-2 text-sm font-medium text-text">
         <Stethoscope aria-hidden="true" className="size-4" />
         Diagnosis ({diagnoses.length})
@@ -343,7 +343,7 @@ function LabOrderPanel({
   };
 
   return (
-    <section className="rounded-md border border-border bg-surface">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card">
       <h2 className="flex items-center gap-2 border-b border-border bg-surface-sunken px-4 py-2 text-sm font-medium text-text">
         <FlaskConical aria-hidden="true" className="size-4" />
         Lab orders ({orders.length})
@@ -359,7 +359,7 @@ function LabOrderPanel({
                     id={field.id}
                     value={testCode}
                     onChange={(event) => setTestCode(event.target.value)}
-                    className="h-9 w-full rounded-sm border border-border-strong bg-surface px-3 text-md text-text"
+                    className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 text-md text-text"
                   >
                     {COMMON_TESTS.map((test) => (
                       <option key={test.code} value={test.code}>
@@ -375,7 +375,7 @@ function LabOrderPanel({
                     id={field.id}
                     value={priority}
                     onChange={(event) => setPriority(event.target.value as typeof priority)}
-                    className="h-9 w-full rounded-sm border border-border-strong bg-surface px-3 text-md text-text"
+                    className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 text-md text-text"
                   >
                     <option value="routine">Routine</option>
                     <option value="urgent">Urgent</option>
@@ -526,7 +526,7 @@ function PrescriptionPanel({
   };
 
   return (
-    <section className="rounded-md border border-border bg-surface">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card">
       <h2 className="flex items-center gap-2 border-b border-border bg-surface-sunken px-4 py-2 text-sm font-medium text-text">
         <Pill aria-hidden="true" className="size-4" />
         Prescription ({prescriptions.length})
@@ -542,7 +542,7 @@ function PrescriptionPanel({
                     id={field.id}
                     value={rxType}
                     onChange={(event) => setRxType(event.target.value as typeof rxType)}
-                    className="h-9 w-full rounded-sm border border-border-strong bg-surface px-3 text-md text-text"
+                    className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 text-md text-text"
                   >
                     <option value="opd">Outpatient (OPD)</option>
                     <option value="inpatient">Inpatient</option>
@@ -567,7 +567,7 @@ function PrescriptionPanel({
                       setPrice((tariff.priceMinor / 100).toString());
                     }
                   }}
-                  className="h-9 w-full rounded-sm border border-border-strong bg-surface px-3 text-md text-text"
+                  className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 text-md text-text"
                 >
                   <option value="">Choose from drug tariff…</option>
                   {drugTariffs.map((tariff) => (
@@ -759,7 +759,7 @@ function AdmissionPanel({
   };
 
   return (
-    <section className="rounded-md border border-border bg-surface">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card">
       <h2 className="flex items-center gap-2 border-b border-border bg-surface-sunken px-4 py-2 text-sm font-medium text-text">
         <BedDouble aria-hidden="true" className="size-4" />
         Admission

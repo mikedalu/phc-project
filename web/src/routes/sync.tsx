@@ -26,7 +26,7 @@ function SyncPage() {
         </p>
       </div>
 
-      <section className="overflow-hidden rounded-md border border-border bg-surface shadow-sm">
+      <section className="overflow-hidden rounded-lg border border-border/80 bg-surface shadow-card">
         <dl className="divide-y divide-border">
           {(
             [
@@ -44,7 +44,7 @@ function SyncPage() {
         </dl>
       </section>
 
-      <section className="rounded-md border border-border bg-surface-sunken p-4">
+      <section className="rounded-lg border border-border/80 bg-surface shadow-card-sunken p-4">
         <h2 className="text-sm font-semibold text-text">What these numbers mean</h2>
         <ul className="mt-2 space-y-1.5 text-sm text-text-subtle">
           <li>

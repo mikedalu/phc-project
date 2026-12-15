@@ -81,7 +81,7 @@ function ChangePasswordPage() {
   };
 
   return (
-    <div className="mx-auto max-w-lg space-y-5">
+    <div className="mx-auto max-w-lg space-y-6">
       <header>
         <p className="flex items-center gap-2 text-sm text-text-muted">
           <KeyRound aria-hidden="true" className="size-4" />
@@ -110,7 +110,7 @@ function ChangePasswordPage() {
 
       <form
         onSubmit={(event) => void submit(event)}
-        className="space-y-4 rounded-md border border-border bg-surface p-5"
+        className="space-y-5 rounded-xl border border-border/80 bg-surface p-5 shadow-card sm:p-6"
       >
         <FormField label="Current password" required>
           {(field) => (

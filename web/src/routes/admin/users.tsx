@@ -82,7 +82,7 @@ function AdminUsersPage() {
   });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-text">Staff accounts</h1>
@@ -142,7 +142,7 @@ function AdminUsersPage() {
         </div>
       ) : null}
 
-      <div className="overflow-x-auto rounded-md border border-border bg-surface">
+      <div className="overflow-x-auto rounded-lg border border-border/80 bg-surface shadow-card">
         <table className="w-full min-w-[44rem] border-collapse text-left">
           <caption className="sr-only">Staff accounts, their roles and their status</caption>
           <thead>
@@ -374,7 +374,7 @@ function AddStaffForm({ onCancel, onCreated }: { onCancel: () => void; onCreated
   };
 
   return (
-    <section className="rounded-md border border-border bg-surface p-4">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card p-4">
       <h2 className="text-sm font-medium text-text">New staff account</h2>
       <p className="mt-1 text-xs text-text-muted">
         You choose a temporary password. They will be asked to change it the first time they sign
@@ -404,7 +404,7 @@ function AddStaffForm({ onCancel, onCreated }: { onCancel: () => void; onCreated
               id={field.id}
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              className="h-9 w-full rounded-sm border border-border-strong bg-surface px-3 text-md text-text"
+              className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 text-md text-text"
             >
               {ALL_ROLES.map((r) => (
                 <option key={r} value={r}>
@@ -492,7 +492,7 @@ function ResetPasswordForm({
   };
 
   return (
-    <section className="rounded-md border border-border bg-surface p-4">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card p-4">
       <h2 className="text-sm font-medium text-text">Reset password for {name}</h2>
       <p className="mt-1 text-xs text-text-muted">
         This signs them out everywhere and clears any lockout. They will be required to choose a

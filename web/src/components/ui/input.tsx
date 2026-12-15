@@ -13,14 +13,15 @@ import { cn } from '@/lib/cn';
  * that shifts the whole form and makes the next field jump under the thumb.
  */
 const input = cva(
-  'w-full rounded-sm border border-border-strong bg-surface text-text ' +
-    'placeholder:text-text-muted transition-colors duration-100 ' +
-    'disabled:bg-surface-sunken disabled:text-text-muted ' +
-    'aria-[invalid=true]:border-danger',
+  'w-full rounded-md border border-border-strong bg-surface text-text shadow-xs ' +
+    'placeholder:text-text-muted transition-colors duration-100 ease-standard ' +
+    'hover:border-grey-500 focus:border-primary ' +
+    'disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-muted ' +
+    'aria-[invalid=true]:border-danger aria-[invalid=true]:hover:border-danger',
   {
     variants: {
       size: {
-        sm: 'h-8 px-2 text-base',
+        sm: 'h-8 px-2.5 text-base',
         md: 'h-9 px-3 text-md',
       },
     },

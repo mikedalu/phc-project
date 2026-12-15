@@ -2,6 +2,8 @@ import { createRoute } from '@tanstack/react-router';
 import { Route as rootRoute } from '@/routes/__root';
 import { useQuery } from '@tanstack/react-query';
 import { readReferral } from '@/features/referrals/api';
+import { BrandMark } from '@/components/BrandMark';
+import { HOSPITAL } from '@/lib/branding';
 
 /**
  * The PUBLIC referral view.
@@ -27,22 +29,25 @@ function PublicReferralPage() {
   });
 
   return (
-    <main className="mx-auto min-h-screen max-w-2xl bg-surface-sunken px-4 py-8">
-      <header className="mb-6 text-center">
-        <p className="text-sm font-semibold tracking-tight text-text">Referral note</p>
-        <p className="text-xs text-text-muted">Scanned referral · verify the code before acting</p>
+    <main className="mx-auto min-h-screen max-w-2xl px-4 py-10">
+      <header className="mb-6 flex flex-col items-center text-center">
+        <BrandMark className="size-10 rounded-lg" />
+        <p className="mt-3 text-md font-semibold tracking-tight text-text">Referral note</p>
+        <p className="mt-0.5 text-xs text-text-muted">
+          {HOSPITAL.name} · Scanned referral · verify the code before acting
+        </p>
       </header>
 
       {isLoading ? <p className="text-center text-sm text-text-muted">Checking the code…</p> : null}
 
       {error ? (
-        <div role="alert" className="rounded-md border border-danger/30 bg-danger-soft p-4 text-sm text-danger-fg">
+        <div role="alert" className="rounded-lg border border-danger/30 bg-danger-soft p-4 text-sm text-danger-fg shadow-card">
           {error instanceof Error ? error.message : 'This referral code could not be read.'}
         </div>
       ) : null}
 
       {data ? (
-        <article className="space-y-4 rounded-md border border-border bg-surface p-4 sm:p-6">
+        <article className="space-y-4 rounded-xl border border-border/80 bg-surface shadow-float p-5 sm:p-7">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h1 className="text-xl font-semibold text-text">{data.name}</h1>
@@ -54,8 +59,8 @@ function PublicReferralPage() {
             <span
               className={
                 data.urgency === 'routine'
-                  ? 'rounded-xs bg-surface-sunken px-2 py-0.5 text-xs text-text-muted'
-                  : 'rounded-xs bg-danger px-2 py-0.5 text-xs font-medium text-text-inverse'
+                  ? 'rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-medium text-text-muted ring-1 ring-border'
+                  : 'rounded-full bg-danger px-2.5 py-1 text-xs font-medium text-text-inverse'
               }
             >
               {data.urgency}

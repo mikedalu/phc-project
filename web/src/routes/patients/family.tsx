@@ -127,7 +127,7 @@ function FamilyPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Link to="/patients" className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text">
         <ArrowLeft aria-hidden="true" className="size-3.5" />
         Patients
@@ -146,7 +146,7 @@ function FamilyPage() {
         </div>
       ) : null}
 
-      <section className="grid max-w-3xl gap-4 rounded-md border border-border bg-surface p-4 sm:grid-cols-2 sm:p-6">
+      <section className="grid max-w-3xl gap-4 rounded-lg border border-border/80 bg-surface shadow-card p-4 sm:grid-cols-2 sm:p-6">
         <FormField label="Family name" required>
           {(field) => (
             <Input id={field.id} value={familyName} onChange={(e) => setFamilyName(e.target.value)} autoFocus />
@@ -176,7 +176,7 @@ function FamilyPage() {
         </div>
 
         {members.map((member, index) => (
-          <div key={member.key} className="rounded-md border border-border bg-surface p-4">
+          <div key={member.key} className="rounded-lg border border-border/80 bg-surface shadow-card p-4">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium text-text">Member {index + 1}</p>
               <div className="flex items-center gap-3">
@@ -231,7 +231,7 @@ function FamilyPage() {
                     id={field.id}
                     value={member.gender}
                     onChange={(e) => update(member.key, { gender: e.target.value as MemberDraft['gender'] })}
-                    className="h-9 w-full rounded-sm border border-border-strong bg-surface px-3 text-md text-text"
+                    className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 text-md text-text"
                   >
                     <option value="female">Female</option>
                     <option value="male">Male</option>

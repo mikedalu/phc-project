@@ -22,7 +22,7 @@ function Stub({ title, sprint, description }: StubProps) {
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold tracking-tight text-text">{title}</h1>
 
-      <section className="flex items-start gap-3 rounded-md border border-border bg-surface p-4 shadow-sm">
+      <section className="flex items-start gap-3 rounded-lg border border-border/80 bg-surface shadow-card p-4 shadow-sm">
         <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-sm bg-warning-soft text-warning-fg">
           <Construction aria-hidden="true" className="size-4" />
         </span>

@@ -53,7 +53,7 @@ function SyncProbePage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-text">Sync probe</h1>
         <p className="mt-1 text-sm text-text-muted">
@@ -62,7 +62,7 @@ function SyncProbePage() {
         </p>
       </header>
 
-      <section className="rounded-md border border-border bg-surface p-4">
+      <section className="rounded-lg border border-border/80 bg-surface shadow-card p-4">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex flex-1 items-center gap-2">
             <Input
@@ -93,7 +93,7 @@ function SyncProbePage() {
         </p>
       </section>
 
-      <section className="overflow-x-auto rounded-md border border-border bg-surface">
+      <section className="overflow-x-auto rounded-lg border border-border/80 bg-surface shadow-card">
         <table className="w-full min-w-[30rem] border-collapse text-left">
           <caption className="sr-only">Probe rows on this device</caption>
           <thead>

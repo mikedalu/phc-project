@@ -117,7 +117,7 @@ function BillingPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-text">Billing</h1>
@@ -140,8 +140,8 @@ function BillingPage() {
         />
       ) : null}
 
-      <section className="rounded-md border border-border bg-surface">
-        <h2 className="flex items-center gap-2 border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text">
+      <section className="rounded-lg border border-border/80 bg-surface shadow-card">
+        <h2 className="flex items-center gap-2 border-b border-border/70 px-4 py-3 text-sm font-semibold text-text">
           <Banknote aria-hidden="true" className="size-4" />
           Outstanding invoices
         </h2>
@@ -211,11 +211,11 @@ function BillingPage() {
       {canRaise ? <RaiseChargeForm patients={patients} tariffOptions={tariffOptions} /> : null}
 
       {closed.length > 0 ? (
-        <section className="rounded-md border border-border bg-surface">
+        <section className="rounded-lg border border-border/80 bg-surface shadow-card">
           <button
             type="button"
             onClick={() => setShowClosed((value) => !value)}
-            className="flex w-full items-center justify-between border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text"
+            className="flex w-full items-center justify-between border-b border-border/70 px-4 py-3 text-sm font-semibold text-text"
           >
             <span>Closed invoices ({closed.length}) — paid &amp; void</span>
             {showClosed ? (
@@ -269,8 +269,8 @@ function BillingPage() {
         </section>
       ) : null}
 
-      <section className="rounded-md border border-border bg-surface">
-        <h2 className="flex items-center gap-2 border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text">
+      <section className="rounded-lg border border-border/80 bg-surface shadow-card">
+        <h2 className="flex items-center gap-2 border-b border-border/70 px-4 py-3 text-sm font-semibold text-text">
           <Receipt aria-hidden="true" className="size-4" />
           Receipts ({payments.length})
         </h2>
@@ -672,8 +672,8 @@ function RaiseChargeForm({
   };
 
   return (
-    <section className="rounded-md border border-border bg-surface">
-      <h2 className="flex items-center gap-2 border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text">
+    <section className="rounded-lg border border-border/80 bg-surface shadow-card">
+      <h2 className="flex items-center gap-2 border-b border-border/70 px-4 py-3 text-sm font-semibold text-text">
         <Plus aria-hidden="true" className="size-4" />
         Raise a charge from the tariff list
       </h2>
@@ -687,7 +687,7 @@ function RaiseChargeForm({
                 setPatientId(event.target.value);
                 setBillToHousehold(false);
               }}
-              className="h-9 w-full rounded-sm border border-border-strong bg-surface px-2 text-sm text-text"
+              className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-2 text-sm text-text"
             >
               <option value="">Choose patient…</option>
               {sortedPatients.map((patient) => (
@@ -705,7 +705,7 @@ function RaiseChargeForm({
               id={field.id}
               value={tariffCode}
               onChange={(event) => setTariffCode(event.target.value)}
-              className="h-9 w-full rounded-sm border border-border-strong bg-surface px-2 text-sm text-text"
+              className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-2 text-sm text-text"
             >
               <option value="">Choose tariff…</option>
               {tariffOptions.map((option) => (
@@ -812,7 +812,7 @@ function TakePayment({ invoiceId, due }: { invoiceId: string; due: number }) {
       <select
         value={method}
         onChange={(e) => setMethod(e.target.value as typeof method)}
-        className="h-8 rounded-sm border border-border-strong bg-surface px-2 text-sm text-text"
+        className="h-8 rounded-md border border-border-strong bg-surface shadow-xs px-2 text-sm text-text"
         aria-label="Payment method"
       >
         <option value="cash">Cash</option>
