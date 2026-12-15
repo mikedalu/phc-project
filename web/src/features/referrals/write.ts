@@ -5,7 +5,7 @@ import { useSession } from '@/features/auth/session';
 import { hasAnyRole } from '@/features/auth/roles';
 import { nextNumber } from '@/features/patients/number';
 import { advanceOnEvent } from '@/features/queue/write';
-import { apiGet } from '@/lib/api';
+import { apiGet, ApiError } from '@/lib/api';
 import { HOSPITAL } from '@/lib/branding';
 
 const REFERRAL_ROLES = ['doctor', 'nurse', 'admin'] as const;
@@ -121,6 +121,17 @@ export async function ensureReferralToken(referralId: string): Promise<string> {
     throw new Error('Connect to the internet once to generate the QR code for this referral.');
   }
 
+  // A session started from the device's offline verifier has no server refresh
+  // token. That is by design, but it means the server will reject every
+  // protected call until the user signs in online again. Fail with an
+  // instruction instead of a terse 401 and a burst of retries.
+  const session = useSession.getState();
+  if (!session.accessToken && !session.refreshToken) {
+    throw new Error(
+      'This device is signed in offline. Sign out and sign in again while connected to generate the QR code.',
+    );
+  }
+
   let lastError: unknown;
   for (let attempt = 0; attempt < 12; attempt += 1) {
     if (attempt === 0 || attempt % 3 === 0) {
@@ -145,6 +156,18 @@ export async function ensureReferralToken(referralId: string): Promise<string> {
       }
     } catch (error) {
       lastError = error;
+      // Auth/permission/validation failures will not fix themselves by waiting.
+      // Only a missing row (still syncing) or a transient network error deserves
+      // another attempt.
+      if (
+        error instanceof ApiError &&
+        (error.status === 401 ||
+          error.status === 403 ||
+          error.code === 'VALIDATION_FAILED' ||
+          error.code === 'FORBIDDEN')
+      ) {
+        break;
+      }
     }
     await new Promise((resolve) => setTimeout(resolve, 600));
   }

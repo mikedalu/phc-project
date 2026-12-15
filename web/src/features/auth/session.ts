@@ -347,7 +347,7 @@ async function doRefresh(): Promise<RefreshOutcome> {
   // with — so it must NOT trigger sign-out. Reporting 'dead' here would log a
   // nurse out the moment her device regained a signal.
   if (!refreshToken || !user) {
-    return { token: null, reason: 'offline' };
+    return { token: null, reason: 'reauth' };
   }
 
   try {

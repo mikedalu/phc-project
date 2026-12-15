@@ -116,7 +116,8 @@ export function apiPath(path: string): string {
  * bug an offline-first app can have.
  */
 export type RefreshOutcome =
-  { token: string; reason?: undefined } | { token: null; reason: 'offline' | 'dead' };
+  | { token: string; reason?: undefined }
+  | { token: null; reason: 'offline' | 'dead' | 'reauth' };
 
 export interface AuthBridge {
   /** The in-memory access token, or null when signed out. */
@@ -299,6 +300,28 @@ export async function apiFetch<T>(
       token = outcome.token;
     } else if (outcome.reason === 'dead') {
       authBridge.onSessionLost?.();
+      throw new ApiError(
+        'UNAUTHENTICATED',
+        'Your session has expired. Sign in again to continue.',
+        401,
+      );
+    } else if (outcome.reason === 'reauth') {
+      // An offline-only session has no refresh token by design. Calling a
+      // protected endpoint without one would leave the browser sending an
+      // Authorization-less request and reporting the server's terse
+      // "Authorization header is required." — a message that tells the user
+      // nothing they can act on.
+      throw new ApiError(
+        'UNAUTHENTICATED',
+        'Sign in again while connected to use online features.',
+        401,
+      );
+    } else {
+      throw new ApiError(
+        'NETWORK_ERROR',
+        'Could not reach the server. Work continues offline and will sync later.',
+        0,
+      );
     }
   }
 
@@ -328,7 +351,19 @@ export async function apiFetch<T>(
       // The refresh token itself was rejected (revoked, reused, or the account
       // was suspended). The session is over.
       authBridge.onSessionLost?.();
-      throw error;
+      throw new ApiError(
+        'UNAUTHENTICATED',
+        'Your session has expired. Sign in again to continue.',
+        401,
+      );
+    }
+
+    if (outcome.reason === 'reauth') {
+      throw new ApiError(
+        'UNAUTHENTICATED',
+        'Sign in again while connected to use online features.',
+        401,
+      );
     }
 
     // Offline. The session is intact; this request simply cannot be completed.
