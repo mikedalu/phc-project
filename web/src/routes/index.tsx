@@ -10,7 +10,6 @@ import {
   FileText,
   FlaskConical,
   History,
-  LockKeyhole,
   Pill,
   Search,
   Stethoscope,
@@ -113,40 +112,80 @@ function DashboardPage() {
   const canEmergency = can(['front_desk', 'nurse', 'doctor', 'admin']);
   const focus = focusFor(roles);
   const FocusIcon = focus.icon;
+  const canLab = can(['lab_scientist', 'doctor', 'nurse', 'admin']);
+  const canPharmacy = can(['pharmacist', 'doctor', 'nurse', 'admin']);
+  const canBilling = can(['cashier', 'front_desk', 'accountant', 'admin']);
+  const canWard = can(['nurse', 'doctor', 'admin']);
 
   const pulse = [
-    {
-      label: 'Active triage',
-      value: waitingVitals,
-      detail: 'registered, awaiting vitals',
-      to: '/queue' as RoutePath,
-      icon: Stethoscope,
-      tone: 'spring' as const,
-    },
-    {
-      label: 'Doctor queue',
-      value: doctorQueue,
-      detail: `${waitingDoctor} waiting · ${inConsultation} in consultation`,
-      to: '/queue' as RoutePath,
-      icon: ClipboardList,
-      tone: 'info' as const,
-    },
-    {
-      label: 'Pending labs',
-      value: pendingLabs,
-      detail: `${toCollect} to collect · ${awaitingResult} to result`,
-      to: '/lab' as RoutePath,
-      icon: FlaskConical,
-      tone: 'warning' as const,
-    },
-    {
-      label: 'Inpatients',
-      value: inpatients,
-      detail: 'currently admitted',
-      to: '/ward' as RoutePath,
-      icon: BedDouble,
-      tone: 'neutral' as const,
-    },
+    ...(canQueue
+      ? [
+          {
+            label: 'Active triage',
+            value: waitingVitals,
+            detail: 'registered, awaiting vitals',
+            to: '/queue' as RoutePath,
+            icon: Stethoscope,
+            tone: 'spring' as const,
+          },
+          {
+            label: 'Doctor queue',
+            value: doctorQueue,
+            detail: `${waitingDoctor} waiting · ${inConsultation} in consultation`,
+            to: '/queue' as RoutePath,
+            icon: ClipboardList,
+            tone: 'info' as const,
+          },
+        ]
+      : []),
+    ...(canLab
+      ? [
+          {
+            label: 'Pending labs',
+            value: pendingLabs,
+            detail: `${toCollect} to collect · ${awaitingResult} to result`,
+            to: '/lab' as RoutePath,
+            icon: FlaskConical,
+            tone: 'warning' as const,
+          },
+        ]
+      : []),
+    ...(canWard
+      ? [
+          {
+            label: 'Inpatients',
+            value: inpatients,
+            detail: 'currently admitted',
+            to: '/ward' as RoutePath,
+            icon: BedDouble,
+            tone: 'neutral' as const,
+          },
+        ]
+      : []),
+    ...(canPharmacy
+      ? [
+          {
+            label: 'Ready to dispense',
+            value: toDispense,
+            detail: `${awaitingPayment} awaiting payment`,
+            to: '/pharmacy' as RoutePath,
+            icon: Pill,
+            tone: 'info' as const,
+          },
+        ]
+      : []),
+    ...(canBilling
+      ? [
+          {
+            label: 'Unpaid invoices',
+            value: unpaid,
+            detail: `${formatMoney(outstandingMinor)} outstanding`,
+            to: '/billing' as RoutePath,
+            icon: Banknote,
+            tone: 'warning' as const,
+          },
+        ]
+      : []),
   ];
 
   const departments: Department[] = [
@@ -213,6 +252,8 @@ function DashboardPage() {
     },
   ];
 
+  const visibleDepartments = departments.filter((department) => can(department.roles));
+
   const secondary =
     focus.to !== '/patients/new' && canRegister
       ? {
@@ -258,8 +299,15 @@ function DashboardPage() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-text-muted">
             <span className="tnum">{patients}</span> patient{patients === 1 ? '' : 's'} on this
-            workstation · <span className="tnum">{queue.length}</span> open visit
-            {queue.length === 1 ? '' : 's'} · everything below is live from this device
+            workstation
+            {canQueue ? (
+              <>
+                {' '}
+                · <span className="tnum">{queue.length}</span> open visit
+                {queue.length === 1 ? '' : 's'}
+              </>
+            ) : null}{' '}
+            · everything below is live from this device
           </p>
 
           <div className="mt-6 flex flex-col gap-3 xl:flex-row xl:items-center">
@@ -339,12 +387,8 @@ function DashboardPage() {
           description="Fast access to the work this facility runs on"
         />
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {departments.map((department) => (
-            <DepartmentTile
-              key={department.name}
-              department={department}
-              allowed={can(department.roles)}
-            />
+          {visibleDepartments.map((department) => (
+            <DepartmentTile key={department.name} department={department} />
           ))}
         </div>
       </section>
@@ -352,7 +396,7 @@ function DashboardPage() {
       {/* ── Queue of work that needs a human ─────────────────────────── */}
       <section
         aria-labelledby="attention-heading"
-        className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+        className={cn('grid gap-4', canBilling && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}
       >
         <div className="rounded-lg border border-border/80 bg-surface/90 p-5 shadow-card backdrop-blur-sm">
           <SectionHeading
@@ -361,33 +405,47 @@ function DashboardPage() {
             description="The counts staff ask about at handover"
           />
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            <AttentionRow label="Specimens to collect" value={toCollect} to="/lab" />
-            <AttentionRow label="Results to enter" value={awaitingResult} to="/lab" />
-            <AttentionRow label="Prescriptions ready" value={toDispense} to="/pharmacy" />
-            <AttentionRow label="Prescriptions unpaid" value={awaitingPayment} to="/pharmacy" />
-            <AttentionRow label="Unpaid invoices" value={unpaid} to="/billing" />
-            <AttentionRow label="Open visits" value={queue.length} to="/queue" />
+            {canLab ? (
+              <>
+                <AttentionRow label="Specimens to collect" value={toCollect} to="/lab" />
+                <AttentionRow label="Results to enter" value={awaitingResult} to="/lab" />
+              </>
+            ) : null}
+            {canPharmacy ? (
+              <>
+                <AttentionRow label="Prescriptions ready" value={toDispense} to="/pharmacy" />
+                <AttentionRow label="Prescriptions unpaid" value={awaitingPayment} to="/pharmacy" />
+              </>
+            ) : null}
+            {canBilling ? (
+              <AttentionRow label="Unpaid invoices" value={unpaid} to="/billing" />
+            ) : null}
+            {canQueue ? (
+              <AttentionRow label="Open visits" value={queue.length} to="/queue" />
+            ) : null}
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-lg border border-border/80 bg-linear-to-br from-surface via-surface to-spring-50/70 p-5 shadow-card">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-text-muted">
-              Outstanding balance
-            </p>
-            <p className="mt-2 text-3xl font-semibold leading-tight tnum tracking-tight text-text">
-              {formatMoney(outstandingMinor)}
-            </p>
-            <p className="mt-1 text-xs text-text-muted">Active charges not yet settled</p>
+        {canBilling ? (
+          <div className="flex flex-col justify-between rounded-lg border border-border/80 bg-linear-to-br from-surface via-surface to-spring-50/70 p-5 shadow-card">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-text-muted">
+                Outstanding balance
+              </p>
+              <p className="mt-2 text-3xl font-semibold leading-tight tnum tracking-tight text-text">
+                {formatMoney(outstandingMinor)}
+              </p>
+              <p className="mt-1 text-xs text-text-muted">Active charges not yet settled</p>
+            </div>
+            <Link
+              to="/billing"
+              className="mt-5 inline-flex items-center gap-1.5 self-start rounded-md bg-surface px-3 py-2 text-sm font-medium text-primary shadow-xs ring-1 ring-border transition-colors duration-100 hover:bg-primary-soft hover:ring-primary-200"
+            >
+              Open billing
+              <ArrowRight aria-hidden="true" className="size-3.5" />
+            </Link>
           </div>
-          <Link
-            to="/billing"
-            className="mt-5 inline-flex items-center gap-1.5 self-start rounded-md bg-surface px-3 py-2 text-sm font-medium text-primary shadow-xs ring-1 ring-border transition-colors duration-100 hover:bg-primary-soft hover:ring-primary-200"
-          >
-            Open billing
-            <ArrowRight aria-hidden="true" className="size-3.5" />
-          </Link>
-        </div>
+        ) : null}
       </section>
     </div>
   );
@@ -485,29 +543,8 @@ interface Department {
   badge?: number;
 }
 
-function DepartmentTile({ department, allowed }: { department: Department; allowed: boolean }) {
+function DepartmentTile({ department }: { department: Department }) {
   const Icon = department.icon;
-
-  if (!allowed) {
-    return (
-      <div
-        aria-disabled="true"
-        title={`Your role cannot open ${department.name}.`}
-        className="flex min-h-24 cursor-not-allowed flex-col justify-between gap-3 rounded-lg border border-border/80 bg-surface/50 p-4 opacity-60"
-      >
-        <span className="flex items-start justify-between gap-2">
-          <span className="grid size-9 place-items-center rounded-md bg-surface-sunken text-text-muted">
-            <Icon aria-hidden="true" className="size-4" />
-          </span>
-          <LockKeyhole aria-hidden="true" className="size-3.5 text-text-muted" />
-        </span>
-        <span>
-          <span className="block text-sm font-semibold text-text">{department.name}</span>
-          <span className="mt-0.5 block text-xs text-text-muted">Restricted for your role</span>
-        </span>
-      </div>
-    );
-  }
 
   return (
     <Link
@@ -608,11 +645,21 @@ function focusFor(roles: readonly string[]): RoleFocus {
     };
   }
 
-  if (roles.includes('cashier') || roles.includes('accountant')) {
+  if (roles.includes('cashier')) {
     return {
       to: '/billing',
       label: 'Open billing',
       description: 'Unpaid invoices and payments are waiting at the cashier.',
+      shortcut: 'Alt+P',
+      icon: Banknote,
+    };
+  }
+
+  if (roles.includes('accountant')) {
+    return {
+      to: '/billing',
+      label: 'Open billing',
+      description: 'Review invoices, receipts and outstanding balances.',
       shortcut: 'Alt+P',
       icon: Banknote,
     };
