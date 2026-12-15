@@ -19,6 +19,15 @@ import { PwaPrompts } from '@/components/PwaPrompts';
  */
 export const Route = createRootRoute({
   beforeLoad: ({ location }) => {
+    // Referral QR codes encode `/?referral=<token>` so the static host only has
+    // to serve the site root. Forward it to the public `/r/<token>` view on the
+    // client; no session is required there.
+    const params = new URLSearchParams(location.searchStr ?? '');
+    const referralToken = params.get('referral');
+    if (referralToken) {
+      throw redirect({ to: '/r/$token', params: { token: referralToken } });
+    }
+
     if (location.pathname === '/login') return;
 
     // A scanned referral is read by a STRANGER at another facility. They have no

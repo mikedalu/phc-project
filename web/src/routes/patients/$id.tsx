@@ -23,6 +23,7 @@ import {
   referralDisplayStatus,
   revokeReferralLocal,
 } from '@/features/referrals/write';
+import { referralShareUrl } from '@/features/referrals/url';
 import type { ReferralRow } from '@/db/types';
 import { formatMoney } from '@/features/billing/write';
 
@@ -585,7 +586,7 @@ function ReferralHistory({ patientId }: { patientId: string }) {
   };
 
   const printQr = async (referral: ReferralRow, token: string) => {
-    const url = `${window.location.origin}/r/${token}`;
+    const url = referralShareUrl(token);
     const dataUrl = await QRCode.toDataURL(url, {
       width: 280,
       margin: 2,
@@ -689,7 +690,7 @@ function ReferralHistory({ patientId }: { patientId: string }) {
                     <ReferralQrCanvas token={selected.token} />
                     <div className="min-w-0 space-y-1 text-xs">
                       <p className="break-all font-mono text-text-muted">
-                        {window.location.origin}/r/{selected.token}
+                        {referralShareUrl(selected.token)}
                       </p>
                       {canManage && displayStatus !== 'revoked' ? (
                         <Button
@@ -764,7 +765,7 @@ function ReferralQrCanvas({ token }: { token: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     if (!canvasRef.current) return;
-    void QRCode.toCanvas(canvasRef.current, `${window.location.origin}/r/${token}`, {
+    void QRCode.toCanvas(canvasRef.current, referralShareUrl(token), {
       width: 160,
       margin: 1,
       errorCorrectionLevel: 'M',

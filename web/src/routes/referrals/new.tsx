@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/ui/form-field';
 import { ensureReferralToken, issueReferralLocal } from '@/features/referrals/write';
+import { referralShareUrl } from '@/features/referrals/url';
 import { useOnline } from '@/sync/status';
 import { useSession } from '@/features/auth/session';
 import { humanError } from '@/lib/errors';
@@ -97,9 +98,9 @@ function NewReferralPage() {
     // The QR is scanned by a phone camera, which treats its contents as either a
     // link to open or plain text to search for. A raw base64 token is the second
     // — scanning it shows a string and opens nothing, so the receiving facility
-    // never reaches the referral note. The URL is what makes the scan land on
-    // `/r/<token>` and render the patient's referral.
-    const url = `${window.location.origin}/r/${token}`;
+    // never reaches the referral note. The root + query URL is served by any
+    // static host without a rewrite; the app forwards it to the public view.
+    const url = referralShareUrl(token);
     // Wide margin and high error correction: this gets printed on a cheap
     // printer and read through a phone camera in poor light.
     void QRCode.toCanvas(canvasRef.current, url, {
@@ -151,7 +152,7 @@ function NewReferralPage() {
   if (!user) return <p className="text-sm text-text">Sign in to issue a referral.</p>;
 
   if (issuedNumber) {
-    const url = token ? `${window.location.origin}/r/${token}` : null;
+    const url = token ? referralShareUrl(token) : null;
     return (
       <div className="space-y-6">
         <Link
