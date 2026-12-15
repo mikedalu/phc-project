@@ -24,12 +24,15 @@ import {
   revokeReferralLocal,
 } from '@/features/referrals/write';
 import type { ReferralRow } from '@/db/types';
+import { formatMoney } from '@/features/billing/write';
 
 /**
  * Patient profile.
  *
  * Local-first like the list: the record is on the device, so the screen renders
- * with no network. The history timeline arrives in Sprint 4 with encounters.
+ * with no network. The longitudinal history below is assembled from the local
+ * replica: visits and diagnoses, vitals, labs, medications, admissions,
+ * referrals and invoices.
  */
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
@@ -210,9 +213,11 @@ function PatientProfilePage() {
         </section>
       ) : null}
 
+      <VisitHistory patientId={patient.id} />
       <VitalsTrend patientId={patient.id} />
       <LabHistory patientId={patient.id} />
       <MedicationHistory patientId={patient.id} />
+      <BillingHistory patientId={patient.id} />
       <AdmissionHistory patientId={patient.id} />
       <ReferralHistory patientId={patient.id} />
     </div>
@@ -763,5 +768,169 @@ function ReferralQrCanvas({ token }: { token: string }) {
   }, [token]);
   return (
     <canvas ref={canvasRef} className="rounded-sm bg-white p-1" aria-label="Referral QR code" />
+  );
+}
+
+/** Visit history with the diagnoses recorded in each visit. */
+function VisitHistory({ patientId }: { patientId: string }) {
+  const encounters = useVitalsQuery(
+    async () =>
+      (await db.encounters.where('patientId').equals(patientId).toArray()).sort((a, b) =>
+        b.queuedAt.localeCompare(a.queuedAt),
+      ),
+    [patientId],
+    [],
+  );
+  const diagnoses = useVitalsQuery(
+    () => db.diagnoses.where('patientId').equals(patientId).toArray(),
+    [patientId],
+    [],
+  );
+
+  return (
+    <section className="rounded-md border border-border bg-surface">
+      <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-4 py-2">
+        <h2 className="text-sm font-medium text-text">Visits &amp; diagnoses</h2>
+        <span className="text-xs text-text-muted">
+          {encounters.length} visit{encounters.length === 1 ? '' : 's'}
+        </span>
+      </div>
+      {encounters.length === 0 ? (
+        <p className="px-4 py-8 text-center text-sm text-text-muted">No visits yet.</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {encounters.slice(0, 10).map((encounter) => {
+            const visitDiagnoses = diagnoses.filter((d) => d.encounterId === encounter.id);
+            return (
+              <li key={encounter.id} className="space-y-1 px-4 py-2.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <p className="text-sm text-text">
+                      {ENCOUNTER_TYPE_LABELS[encounter.encounterType]} ·{' '}
+                      <span className="font-mono text-xs text-text-muted">
+                        {encounter.visitNumber}
+                      </span>
+                    </p>
+                    <p className="text-xs text-text-muted">
+                      {new Date(encounter.queuedAt).toLocaleString()} ·{' '}
+                      {encounter.workflowStage.replaceAll('_', ' ')} · {encounter.status}
+                      {encounter.priority === 2
+                        ? ' · Emergency'
+                        : encounter.priority === 1
+                          ? ' · Urgent'
+                          : ''}
+                    </p>
+                    {encounter.chiefComplaint ? (
+                      <p className="text-xs text-text-subtle">
+                        Chief complaint: {encounter.chiefComplaint}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Link
+                    to="/consultations/$encounterId"
+                    params={{ encounterId: encounter.id }}
+                    className="text-xs text-primary hover:underline"
+                  >
+                    Open chart
+                  </Link>
+                </div>
+                {visitDiagnoses.length > 0 ? (
+                  <ul className="space-y-0.5 rounded-sm bg-surface-sunken px-2 py-1.5">
+                    {visitDiagnoses.map((diagnosis) => (
+                      <li key={diagnosis.id} className="text-xs text-text-subtle">
+                        <span className="text-text">{diagnosis.diagnosisType}</span>
+                        {diagnosis.icd10Code ? ` · ${diagnosis.icd10Code}` : ''} ·{' '}
+                        {diagnosis.description}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Billing history with balances derived from active charges and allocations. */
+function BillingHistory({ patientId }: { patientId: string }) {
+  const invoices = useVitalsQuery(
+    async () =>
+      (await db.invoices.where('patientId').equals(patientId).toArray()).sort((a, b) =>
+        b.issuedAt.localeCompare(a.issuedAt),
+      ),
+    [patientId],
+    [],
+  );
+  const charges = useVitalsQuery(
+    () => db.charges.where('patientId').equals(patientId).toArray(),
+    [patientId],
+    [],
+  );
+  const allocations = useVitalsQuery(() => db.payment_allocations.toArray(), [], []);
+
+  return (
+    <section className="rounded-md border border-border bg-surface">
+      <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-4 py-2">
+        <h2 className="text-sm font-medium text-text">Billing history</h2>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-text-muted">
+            {invoices.length} invoice{invoices.length === 1 ? '' : 's'}
+          </span>
+          <Link to="/billing" className="text-xs text-primary hover:underline">
+            Open billing
+          </Link>
+        </div>
+      </div>
+      {invoices.length === 0 ? (
+        <p className="px-4 py-8 text-center text-sm text-text-muted">No invoices yet.</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {invoices.slice(0, 12).map((invoice) => {
+            const active = charges.filter(
+              (charge) => charge.invoiceId === invoice.id && charge.status === 'active',
+            );
+            const total = active.reduce((sum, charge) => sum + charge.amountMinor, 0);
+            const chargeIds = new Set(active.map((charge) => charge.id));
+            const paid = allocations
+              .filter((allocation) => chargeIds.has(allocation.chargeId))
+              .reduce((sum, allocation) => sum + allocation.amountMinor, 0);
+            const balance = invoice.status === 'void' ? 0 : Math.max(0, total - paid);
+            return (
+              <li
+                key={invoice.id}
+                className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2"
+              >
+                <div>
+                  <p className="font-mono text-xs text-text-muted">{invoice.invoiceNumber}</p>
+                  <p className="text-xs text-text-subtle">
+                    {invoice.invoiceType} · {new Date(invoice.issuedAt).toLocaleString()}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm tnum text-text">{formatMoney(total)}</p>
+                  <p className="text-xs text-text-muted">
+                    <span
+                      className={
+                        invoice.status === 'void'
+                          ? 'text-danger-fg'
+                          : invoice.status === 'paid'
+                            ? 'text-success-fg'
+                            : 'text-warning-fg'
+                      }
+                    >
+                      {invoice.status.replaceAll('_', ' ')}
+                    </span>
+                    {invoice.status !== 'void' ? ` · balance ${formatMoney(balance)}` : ''}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }

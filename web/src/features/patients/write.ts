@@ -1,6 +1,7 @@
 import { localWrite, localWriteMany } from '@/db/write';
 import { newId, type PatientRow } from '@/db/types';
 import { useSession } from '@/features/auth/session';
+import { hasAnyRole } from '@/features/auth/roles';
 import { nextPatientNumber } from './number';
 import { buildRegistrationInvoiceRows } from '@/features/billing/charges';
 
@@ -76,6 +77,10 @@ export async function registerPatient(input: NewPatientInput): Promise<PatientRo
   const userID = useSession.getState().user?.userId;
   if (!userID) {
     throw new Error('Cannot register a patient without a signed-in user.');
+  }
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['front_desk', 'nurse', 'doctor', 'admin'])) {
+    throw new Error('Your role cannot register a patient.');
   }
 
   const derived = deriveAge(input);

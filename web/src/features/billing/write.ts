@@ -8,6 +8,7 @@ import {
   type PrescriptionRow,
 } from '@/db/types';
 import { useSession } from '@/features/auth/session';
+import { hasAnyRole } from '@/features/auth/roles';
 import { nextNumber } from '@/features/patients/number';
 import { advanceOnEvent } from '@/features/queue/write';
 
@@ -54,6 +55,10 @@ export interface TakePaymentInput {
 export async function takePayment(input: TakePaymentInput): Promise<PaymentRow> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot take a payment without a signed-in user.');
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['cashier', 'admin'])) {
+    throw new Error('Only a cashier or administrator can take a payment.');
+  }
   if (input.amountMinor <= 0) throw new Error('A payment must be more than zero.');
 
   const invoice = await db.invoices.get(input.invoiceId);

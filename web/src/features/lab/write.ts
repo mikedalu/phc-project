@@ -2,6 +2,7 @@ import { db } from '@/db';
 import { localWrite } from '@/db/write';
 import { newId, type LabOrderRow, type LabResultRow } from '@/db/types';
 import { useSession } from '@/features/auth/session';
+import { hasAnyRole } from '@/features/auth/roles';
 import { advanceOnEvent } from '@/features/queue/write';
 
 /**
@@ -16,6 +17,10 @@ import { advanceOnEvent } from '@/features/queue/write';
 export async function collectOrder(orderId: string): Promise<void> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot collect a specimen without a signed-in user.');
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['lab_scientist', 'nurse', 'admin'])) {
+    throw new Error('Your role cannot collect a specimen.');
+  }
 
   const order = await db.lab_orders.get(orderId);
   if (!order) throw new Error('That order is not on this device.');
@@ -47,6 +52,10 @@ export async function recordResult(input: {
 }): Promise<LabResultRow> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot record a result without a signed-in user.');
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['lab_scientist', 'admin'])) {
+    throw new Error('Only laboratory staff can record results.');
+  }
   if (!input.parameterName.trim()) throw new Error('A result needs a parameter name.');
   if (input.valueText === null && input.valueNumeric === null) {
     throw new Error('A result needs a value — text or a number.');
@@ -96,6 +105,10 @@ export async function recordResult(input: {
 export async function completeOrder(orderId: string): Promise<void> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot complete a result without a signed-in user.');
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['lab_scientist', 'admin'])) {
+    throw new Error('Only laboratory staff can complete results.');
+  }
 
   const order = await db.lab_orders.get(orderId);
   if (!order) throw new Error('That order is not on this device.');
@@ -121,6 +134,10 @@ export async function completeOrder(orderId: string): Promise<void> {
 export async function cancelOrder(orderId: string): Promise<void> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot cancel an order without a signed-in user.');
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['lab_scientist', 'doctor', 'admin'])) {
+    throw new Error('Your role cannot cancel a lab order.');
+  }
 
   const order = await db.lab_orders.get(orderId);
   if (!order) throw new Error('That order is not on this device.');

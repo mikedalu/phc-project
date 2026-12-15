@@ -50,7 +50,7 @@ const STAGE_ROLES: Record<string, string[]> = {
   awaiting_drug_payment: ['doctor', 'admin'],
   awaiting_pharmacy: ['cashier', 'admin'],
   pharmacy_done: ['pharmacist', 'admin'],
-  admitted: ['doctor', 'admin'],
+  admitted: ['doctor', 'nurse', 'admin'],
   closed: ['doctor', 'nurse', 'admin'],
 };
 
@@ -192,6 +192,10 @@ export async function recordVitals(input: {
 }): Promise<VitalsRow> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot record vitals without a signed-in user.');
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['nurse', 'doctor', 'admin'])) {
+    throw new Error('Your role cannot record vitals.');
+  }
 
   const now = new Date().toISOString();
 

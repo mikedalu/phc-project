@@ -67,6 +67,10 @@ type lwwApplier struct {
 	// constraint — and so the age/DOB rules apply to the SYNC path too, not
 	// only to the REST path.
 	normalize func(map[string]any) error
+	// validate runs after loadCurrent and before the write. It is used by
+	// encounters to enforce the workflow transition graph and stage roles on the
+	// SYNC path, not just on the REST path.
+	validate func(ctx context.Context, tx pgx.Tx, in applyContext, found bool) (reason string, rejected bool, err error)
 	// afterApply runs inside the same transaction after a successful write.
 	//
 	// It exists for CROSS-TABLE side effects the column map cannot express. The
@@ -165,6 +169,16 @@ func (a *lwwApplier) applyUpsert(ctx context.Context, tx pgx.Tx, in applyContext
 	existing, found, err := a.loadCurrent(ctx, tx, in.rowID)
 	if err != nil {
 		return applyOutcome{}, err
+	}
+
+	if a.validate != nil {
+		reason, rejected, err := a.validate(ctx, tx, in, found)
+		if err != nil {
+			return applyOutcome{}, err
+		}
+		if rejected {
+			return applyOutcome{status: domain.OpRejected, reason: reason}, nil
+		}
 	}
 
 	if !found {

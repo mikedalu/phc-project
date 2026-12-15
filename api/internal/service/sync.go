@@ -82,6 +82,7 @@ func NewSync(pool *pgxpool.Pool, maxBatch int) *Sync {
 			table:      "encounters",
 			columns:    encounterColumnsForSync,
 			insertOnly: encounterInsertOnly,
+			validate:   validateEncounterSyncOperation,
 			sync:       s.sync,
 			now:        s.now,
 		},

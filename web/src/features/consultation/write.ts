@@ -10,6 +10,7 @@ import {
   type PrescriptionRow,
 } from '@/db/types';
 import { useSession } from '@/features/auth/session';
+import { hasAnyRole } from '@/features/auth/roles';
 import { nextNumber } from '@/features/patients/number';
 import { resolveLabTariff, resolveTariff } from '@/features/billing/tariffs';
 import { advanceOnEvent } from '@/features/queue/write';
@@ -23,6 +24,10 @@ import { advanceOnEvent } from '@/features/queue/write';
  */
 
 async function requireActiveEncounter(encounterId: string) {
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['doctor', 'admin'])) {
+    throw new Error('Only a doctor or administrator can write in a consultation.');
+  }
   const encounter = await db.encounters.get(encounterId);
   if (!encounter) throw new Error('That visit is not on this device.');
   if (encounter.status !== 'active' || encounter.workflowStage === 'closed') {

@@ -9,6 +9,7 @@ import {
   type WardChargeRow,
 } from '@/db/types';
 import { useSession } from '@/features/auth/session';
+import { hasAnyRole } from '@/features/auth/roles';
 import { nextStages } from '@/features/queue/write';
 import { formatMoney, invoiceBalance } from '@/features/billing/write';
 import { nextNumber } from '@/features/patients/number';
@@ -38,6 +39,10 @@ export async function admitPatient(input: {
 }): Promise<AdmissionRow> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot admit without a signed-in user.');
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['doctor', 'nurse', 'admin'])) {
+    throw new Error('Your role cannot admit a patient.');
+  }
   if (!input.ward.trim()) throw new Error('A ward is required.');
 
   const wardName = input.ward.trim();
@@ -131,6 +136,10 @@ export async function chargeNight(input: {
 }): Promise<boolean> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot bill a bed-day without a signed-in user.');
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['doctor', 'nurse', 'cashier', 'admin'])) {
+    throw new Error('Your role cannot bill a bed-day.');
+  }
 
   let unitPriceMinor = input.unitPriceMinor ?? 0;
   if (unitPriceMinor <= 0) {
@@ -280,6 +289,10 @@ export async function transferPatient(
 ): Promise<AdmissionRow> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot transfer a patient without a signed-in user.');
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['doctor', 'nurse', 'admin'])) {
+    throw new Error('Your role cannot transfer a patient.');
+  }
   const admission = await db.admissions.get(admissionId);
   if (!admission) throw new Error('That admission is not on this device.');
   if (admission.status !== 'admitted') {
@@ -364,6 +377,10 @@ export async function dischargePatient(
 ): Promise<{ nightsBilled: number }> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot discharge without a signed-in user.');
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['doctor', 'nurse', 'admin'])) {
+    throw new Error('Your role cannot discharge a patient.');
+  }
 
   const admission = await db.admissions.get(admissionId);
   if (!admission) throw new Error('That admission is not on this device.');

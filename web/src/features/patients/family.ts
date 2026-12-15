@@ -1,6 +1,7 @@
 import { newId, type HouseholdRow, type PatientRow } from '@/db/types';
 import { localWrite, localWriteMany } from '@/db/write';
 import { useSession } from '@/features/auth/session';
+import { hasAnyRole } from '@/features/auth/roles';
 import { nextFamilyNumber, nextPatientNumber } from './number';
 import { deriveAge, todayIso, type NewPatientInput } from './write';
 import { buildRegistrationInvoiceRows } from '@/features/billing/charges';
@@ -51,6 +52,10 @@ export async function registerFamily(input: NewFamilyInput): Promise<RegisteredF
   const userID = useSession.getState().user?.userId;
   if (!userID) {
     throw new Error('Cannot register a family without a signed-in user.');
+  }
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['front_desk', 'admin'])) {
+    throw new Error('Your role cannot register a family.');
   }
   if (!input.familyName.trim()) {
     throw new Error('A family name is required.');
