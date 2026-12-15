@@ -6,6 +6,12 @@ A web application that lets a Primary Health Centre run its **entire patient wor
 
 ---
 
+## Live Demo
+
+**Open the live project:** [https://phc-project.senforgetech.workers.dev/](https://phc-project.senforgetech.workers.dev/)
+
+---
+
 ## The one-sentence architecture
 
 > **The browser is the primary database. The server is a replication peer that also happens to be the authority on identity, security and referral links.**
