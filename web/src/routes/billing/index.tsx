@@ -60,6 +60,30 @@ function BillingPage() {
     [],
     [],
   );
+  const facilityMeta = useLiveQuery(
+    async () => {
+      const entries = await Promise.all([
+        db.syncMeta.get('facilityName'),
+        db.syncMeta.get('facilityAddress'),
+        db.syncMeta.get('facilityPhone'),
+      ]);
+      const value = (index: number) => {
+        const entry = entries[index];
+        return typeof entry?.value === 'string' ? entry.value : undefined;
+      };
+      return {
+        name: value(0),
+        address: value(1),
+        phone: value(2),
+      };
+    },
+    [],
+    {
+      name: undefined as string | undefined,
+      address: undefined as string | undefined,
+      phone: undefined as string | undefined,
+    },
+  );
 
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [showClosed, setShowClosed] = useState(false);
@@ -113,6 +137,7 @@ function BillingPage() {
       payment,
       patientName: payment.payerPatientId ? nameFor(payment.payerPatientId) : 'Household',
       applied,
+      facility: facilityMeta,
     });
   };
 
@@ -136,6 +161,7 @@ function BillingPage() {
           allocations={allocations}
           payments={payments}
           canVoid={canVoid}
+          facility={facilityMeta}
           onClose={() => setSelectedInvoiceId(null)}
         />
       ) : null}
@@ -316,6 +342,7 @@ function InvoiceDetail({
   allocations,
   payments,
   canVoid,
+  facility,
   onClose,
 }: {
   invoice: InvoiceRow;
@@ -325,6 +352,7 @@ function InvoiceDetail({
   allocations: AllocationRow[];
   payments: PaymentRow[];
   canVoid: boolean;
+  facility: { name?: string; address?: string; phone?: string };
   onClose: () => void;
 }) {
   const [reason, setReason] = useState('');
@@ -362,6 +390,7 @@ function InvoiceDetail({
       charges,
       paidMinor: paid,
       balanceMinor: Math.max(0, balance),
+      facility,
     });
 
   const voidNow = async () => {

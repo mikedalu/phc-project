@@ -11,7 +11,20 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
-function openDocument(title: string, body: string): void {
+interface PrintFacility {
+  name?: string | null;
+  address?: string | null;
+  phone?: string | null;
+}
+
+function facilityHeader(facility?: PrintFacility): string {
+  const name = facility?.name?.trim() || HOSPITAL.name;
+  const contact = [facility?.address?.trim(), facility?.phone?.trim()].filter(Boolean).join(' · ');
+  return `<h1>${escapeHtml(name)}</h1>
+    <div class="muted">${escapeHtml(HOSPITAL.tagline)}${contact ? ` · ${escapeHtml(contact)}` : ''}</div>`;
+}
+
+function openDocument(title: string, header: string, body: string): void {
   const popup = window.open('', '_blank', 'width=480,height=720');
   if (!popup) return;
   popup.document.write(`<!doctype html>
@@ -37,8 +50,7 @@ function openDocument(title: string, body: string): void {
 </head>
 <body>
   <div class="header">
-    <h1>${escapeHtml(HOSPITAL.name)}</h1>
-    <div class="muted">${escapeHtml(HOSPITAL.tagline)}</div>
+    ${header}
   </div>
   ${body}
   <div class="footer">${escapeHtml(HOSPITAL.systemName)} · printed ${escapeHtml(new Date().toLocaleString())}</div>
@@ -54,6 +66,7 @@ export function printInvoiceDocument(input: {
   charges: ChargeRow[];
   paidMinor: number;
   balanceMinor: number;
+  facility?: PrintFacility;
 }): void {
   const rows = input.charges
     .map(
@@ -68,6 +81,7 @@ export function printInvoiceDocument(input: {
 
   openDocument(
     `Invoice ${input.invoice.invoiceNumber}`,
+    facilityHeader(input.facility),
     `<div class="row"><strong>INVOICE</strong><span>${escapeHtml(input.invoice.invoiceNumber)}</span></div>
      <div class="row"><span>Patient</span><span>${escapeHtml(input.patientName)}</span></div>
      <div class="row"><span>Issued</span><span>${escapeHtml(new Date(input.invoice.issuedAt).toLocaleString())}</span></div>
@@ -87,6 +101,7 @@ export function printReceiptDocument(input: {
   payment: PaymentRow;
   patientName: string;
   applied: Array<{ description: string; amountMinor: number }>;
+  facility?: PrintFacility;
 }): void {
   const rows = input.applied
     .map(
@@ -97,6 +112,7 @@ export function printReceiptDocument(input: {
 
   openDocument(
     `Receipt ${input.payment.receiptNumber}`,
+    facilityHeader(input.facility),
     `<div class="row"><strong>PAYMENT RECEIPT</strong><span>${escapeHtml(input.payment.receiptNumber)}</span></div>
      <div class="row"><span>Patient</span><span>${escapeHtml(input.patientName)}</span></div>
      <div class="row"><span>Paid</span><span>${escapeHtml(new Date(input.payment.paidAt).toLocaleString())}</span></div>

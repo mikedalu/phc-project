@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { useNavigate } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  Building2,
   ArrowRight,
   Banknote,
   BedDouble,
@@ -51,6 +52,7 @@ type Destination =
   | '/ward'
   | '/referrals/new'
   | '/admin/users'
+  | '/admin/facility'
   | '/admin/activity'
   | '/change-password';
 
@@ -170,6 +172,15 @@ const COMMANDS: Command[] = [
     keywords: 'admin users staff',
     to: '/admin/users',
     icon: UserCog,
+    roles: ['admin'],
+  },
+  {
+    id: 'admin-facility',
+    label: 'Facility details',
+    description: 'Name, document prefix and contact details',
+    keywords: 'admin facility clinic hospital settings',
+    to: '/admin/facility',
+    icon: Building2,
     roles: ['admin'],
   },
   {

@@ -1,5 +1,6 @@
 import {
   Activity,
+  Building2,
   LayoutDashboard,
   Stethoscope,
   Banknote,
@@ -79,6 +80,7 @@ export const ROLE_NAV: NavEntry[] = [
   },
   { to: '/sync', label: 'Sync status', icon: Activity, roles: ALL_ROLES },
   { to: '/admin/users', label: 'Staff accounts', icon: UserCog, roles: ['admin'] },
+  { to: '/admin/facility', label: 'Facility details', icon: Building2, roles: ['admin'] },
   { to: '/admin/activity', label: 'Activity', icon: History, roles: ['admin'] },
 ];
 

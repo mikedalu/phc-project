@@ -128,9 +128,11 @@ func run() error {
 
 	referralSvc := service.NewReferrals(pool, cfg.ReferralEncryptionKey, time.Duration(cfg.ReferralTTLHours)*time.Hour)
 	referralHandler := handler.NewReferrals(referralSvc)
+	facilitySvc := service.NewFacilities(pool)
+	facilityHandler := handler.NewFacility(facilitySvc)
 
 	router := buildRouter(cfg, pool, authHandler, deviceHandler, userHandler, syncHandler,
-		patientHandler, householdHandler, encounterHandler, consultationHandler, billingHandler, wardHandler, referralHandler, issuer)
+		patientHandler, householdHandler, encounterHandler, consultationHandler, billingHandler, wardHandler, referralHandler, facilityHandler, issuer)
 
 	// ─── server ────────────────────────────────────────────────────
 	srv := &http.Server{
@@ -204,6 +206,7 @@ func buildRouter(
 	billingHandler *handler.Billing,
 	wardHandler *handler.Ward,
 	referralHandler *handler.Referrals,
+	facilityHandler *handler.Facility,
 	issuer *token.Issuer,
 ) *gin.Engine {
 	router := gin.New()
@@ -487,6 +490,8 @@ func buildRouter(
 		admin.GET("/activity", syncHandler.Activity)
 		admin.PATCH("/users/:id", userHandler.Update)
 		admin.POST("/users/:id/reset-password", userHandler.ResetPassword)
+		admin.GET("/facility", facilityHandler.Get)
+		admin.PATCH("/facility", facilityHandler.Update)
 	}
 
 	// ─── sync ──────────────────────────────────────────────────────
@@ -533,9 +538,17 @@ func buildRouter(
 		var facilityCount int
 		var facilityCode string
 		var facilityName string
+		var facilityAddress string
+		var facilityPhone string
+		var facilityLga string
+		var facilityState string
 		err := pool.QueryRow(ctx,
-			`SELECT count(*), COALESCE(max(code), ''), COALESCE(max(name), '') FROM facilities WHERE deleted_at IS NULL`,
-		).Scan(&facilityCount, &facilityCode, &facilityName)
+			`SELECT count(*), COALESCE(max(code), ''), COALESCE(max(name), ''),
+			        COALESCE(max(address), ''), COALESCE(max(phone), ''),
+			        COALESCE(max(lga), ''), COALESCE(max(state), '')
+			   FROM facilities WHERE deleted_at IS NULL`,
+		).Scan(&facilityCount, &facilityCode, &facilityName,
+			&facilityAddress, &facilityPhone, &facilityLga, &facilityState)
 		if err != nil {
 			log.Error().Err(err).
 				Str("request_id", httpx.GetRequestID(c)).
@@ -555,6 +568,10 @@ func buildRouter(
 			"facilityCount":           facilityCount,
 			"facilityCode":            facilityCode,
 			"facilityName":            facilityName,
+			"facilityAddress":         facilityAddress,
+			"facilityPhone":           facilityPhone,
+			"facilityLga":             facilityLga,
+			"facilityState":           facilityState,
 		})
 	})
 

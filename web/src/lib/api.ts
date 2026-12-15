@@ -382,8 +382,12 @@ export interface MetaResponse {
   facilityCount: number;
   /** Prefixes every document number, e.g. DEMO in DEMO/PAT/2026/… */
   facilityCode: string;
-  /** Facility display name used on referrals/printouts; cached for offline use. */
+  /** Facility details cached for offline referral/print use. */
   facilityName: string;
+  facilityAddress: string;
+  facilityPhone: string;
+  facilityLga: string;
+  facilityState: string;
 }
 
 export function fetchMeta(): Promise<ApiResult<MetaResponse>> {

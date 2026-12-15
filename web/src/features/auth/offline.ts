@@ -60,6 +60,18 @@ export async function primeOfflinePolicy(): Promise<void> {
     if (data.facilityName) {
       await db.syncMeta.put({ key: 'facilityName', value: data.facilityName });
     }
+    if (data.facilityAddress !== undefined) {
+      await db.syncMeta.put({ key: 'facilityAddress', value: data.facilityAddress });
+    }
+    if (data.facilityPhone !== undefined) {
+      await db.syncMeta.put({ key: 'facilityPhone', value: data.facilityPhone });
+    }
+    if (data.facilityLga !== undefined) {
+      await db.syncMeta.put({ key: 'facilityLga', value: data.facilityLga });
+    }
+    if (data.facilityState !== undefined) {
+      await db.syncMeta.put({ key: 'facilityState', value: data.facilityState });
+    }
     if (data.referralTtlHours) {
       await db.syncMeta.put({ key: 'referralTtlHours', value: data.referralTtlHours });
     }

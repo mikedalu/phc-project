@@ -406,6 +406,10 @@ export type SyncMetaKey =
   /** Facility code from /meta, cached so offline numbering works. */
   | 'facilityCode'
   | 'facilityName'
+  | 'facilityAddress'
+  | 'facilityPhone'
+  | 'facilityLga'
+  | 'facilityState'
   | 'referralTtlHours';
 
 export interface SyncMeta {

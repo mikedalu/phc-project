@@ -75,6 +75,7 @@ func testRouter(t *testing.T) *gin.Engine {
 		handler.NewBilling(nil),
 		handler.NewWard(nil),
 		handler.NewReferrals(nil),
+		handler.NewFacility(nil),
 		issuer,
 	)
 }
