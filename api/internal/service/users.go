@@ -26,8 +26,8 @@ import (
 // does not, deliberately: a role change is an authorisation decision, and an
 // authorisation decision made on a device that has been offline for six days is
 // a decision made against a user list that may have changed. Admin screens are
-// the documented exception to the local-first rule (CLAUDE.md §3.18), and this
-// service is the reason.
+// the documented exception to the local-first rule, and this service is the
+// reason.
 type Users struct {
 	pool   *pgxpool.Pool
 	users  *repo.Users

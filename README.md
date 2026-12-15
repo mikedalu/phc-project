@@ -42,7 +42,6 @@ Every workstation holds a complete local replica in IndexedDB (Dexie). Users alw
 | [`08-ROADMAP.md`](docs/08-ROADMAP.md) | Sprint-by-sprint delivery plan (Sprint 0 → 9) with demo scripts |
 | [`09-SPRINT-0-CHECKLIST.md`](docs/09-SPRINT-0-CHECKLIST.md) | Step-by-step environment setup and walking skeleton |
 | [`PROJECT-TRACKER.md`](docs/PROJECT-TRACKER.md) | **Live tracker** — sprint status, task backlogs, risks, decisions, session log |
-| [`../CLAUDE.md`](../CLAUDE.md) | Working agreement for AI assistance in this repo |
 
 ---
 

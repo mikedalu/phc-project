@@ -28,8 +28,7 @@ import { FormField } from '@/components/ui/form-field';
  * It is the one documented exception to local-first. A role change made against
  * a six-day-old offline copy of the staff list is a change made against
  * information that has already moved. Every other screen reads Dexie; this one
- * reads the server, and TanStack Query (not Dexie) is the correct tool here —
- * see CLAUDE.md §3.17–18.
+ * reads the server, and TanStack Query (not Dexie) is the correct tool here.
  *
  * ═══ WHAT IT REFUSES TO DO ═══
  *

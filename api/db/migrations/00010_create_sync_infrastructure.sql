@@ -174,8 +174,8 @@ CREATE TABLE device_sync_state (
 --
 -- ONLY tables that exist today. A scope row naming a table that does not
 -- exist would make the pull loop try to query it and return a 500 — so each
--- future sprint adds its own row when its migration lands. That is also
--- CLAUDE.md rule 6: a new syncable table is not done until it is scoped.
+-- future sprint adds its own row when its migration lands. A new syncable
+-- table is not done until it is scoped.
 --
 -- The full planned set (patients, encounters, vitals, …) is listed in
 -- docs/01-DATA-MODEL.md §9.1; copy the row from there as each table lands.

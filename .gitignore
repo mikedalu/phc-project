@@ -84,12 +84,13 @@ web/.playwright/
 # ─── local-only project documents ─────────────────────────────
 # Tracked: frontend (web/), backend (api/), README.md and the final
 # compiled project document. Everything below stays on disk only.
-/CLAUDE.md
-/AGENTS.md
 /SPRING_CARE_UI_REVAMP.md
 /docs/
 /api/final-year-doc.md
 /api/final-year-doc.docx
+# Only the final compiled Word document is committed from this folder.
+/project-word-document/*
+!/project-word-document/Micheal_Final_Year_Project_Compiled.docx
 /project-docoment-chapters/*
 !/project-docoment-chapters/Micheal_Final_Year_Project_Compiled.docx
 /Micheal_Project_Defence_Presentation.pptx
