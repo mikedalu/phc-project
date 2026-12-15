@@ -52,6 +52,9 @@ export async function admitPatient(input: {
   if (encounter.patientId !== input.patientId) {
     throw new Error('That visit belongs to a different patient.');
   }
+  if (encounter.status !== 'active' || encounter.workflowStage === 'closed') {
+    throw new Error('This visit is closed. Start a new visit to admit the patient.');
+  }
 
   const now = new Date().toISOString();
 
@@ -83,7 +86,10 @@ export async function admitPatient(input: {
   // The server moves the encounter to `admitted` in the same transaction. Do
   // the same locally, otherwise an offline admission leaves the queue showing a
   // patient in consultation while they are lying in a bed.
-  if (encounter.workflowStage !== 'admitted' && nextStages(encounter.workflowStage).includes('admitted')) {
+  if (
+    encounter.workflowStage !== 'admitted' &&
+    nextStages(encounter.workflowStage).includes('admitted')
+  ) {
     writes.push({
       table: 'encounters',
       row: { ...encounter, workflowStage: 'admitted' } as EncounterRow,
@@ -191,6 +197,8 @@ export async function chargeNight(input: {
     amountMinor: input.unitPriceMinor,
     status: 'active',
     postedAt: now,
+    voidedAt: null,
+    voidReason: null,
     revision: 1,
     serverRev: 0,
     syncState: 'pending',

@@ -13,6 +13,7 @@ import {
   Pill,
   Search,
   Stethoscope,
+  TriangleAlert,
   UserPlus,
   Users,
   type LucideIcon,
@@ -95,7 +96,9 @@ function DashboardPage() {
   const awaitingPayment = prescriptions.filter((p) => p.status === 'pending_payment').length;
 
   const inpatients = admissions.filter((a) => a.status === 'admitted').length;
-  const unpaid = invoices.filter((i) => i.status === 'unpaid' || i.status === 'partially_paid').length;
+  const unpaid = invoices.filter(
+    (i) => i.status === 'unpaid' || i.status === 'partially_paid',
+  ).length;
 
   const settledChargeIDs = new Set(allocations.map((a) => a.chargeId));
   const outstandingMinor = charges
@@ -106,6 +109,7 @@ function DashboardPage() {
   const can = (wanted: AppRole[]) => hasAnyRole(roles, wanted);
   const canQueue = can(QUEUE_ROLES);
   const canRegister = can(REGISTER_ROLES);
+  const canEmergency = can(['front_desk', 'nurse', 'doctor', 'admin']);
   const focus = focusFor(roles);
   const FocusIcon = focus.icon;
 
@@ -280,6 +284,17 @@ function DashboardPage() {
                 <SecondaryIcon aria-hidden="true" className="size-4" />
                 {secondary.label}
               </Button>
+              {canEmergency ? (
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    void navigate({ to: '/patients/new', search: { emergency: true } })
+                  }
+                >
+                  <TriangleAlert aria-hidden="true" className="size-4 text-danger" />
+                  Emergency check-in
+                </Button>
+              ) : null}
             </div>
           </div>
 
@@ -326,7 +341,10 @@ function DashboardPage() {
       </section>
 
       {/* ── Queue of work that needs a human ─────────────────────────── */}
-      <section aria-labelledby="attention-heading" className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <section
+        aria-labelledby="attention-heading"
+        className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+      >
         <div className="rounded-lg border border-border bg-surface p-4 shadow-subtle">
           <SectionHeading
             id="attention-heading"
@@ -351,9 +369,7 @@ function DashboardPage() {
             <p className="mt-1 text-2xl font-semibold tnum text-text">
               {formatMoney(outstandingMinor)}
             </p>
-            <p className="mt-1 text-xs text-text-muted">
-              Active charges not yet settled
-            </p>
+            <p className="mt-1 text-xs text-text-muted">Active charges not yet settled</p>
           </div>
           <Link
             to="/billing"
@@ -447,13 +463,7 @@ interface Department {
   badge?: number;
 }
 
-function DepartmentTile({
-  department,
-  allowed,
-}: {
-  department: Department;
-  allowed: boolean;
-}) {
+function DepartmentTile({ department, allowed }: { department: Department; allowed: boolean }) {
   const Icon = department.icon;
 
   if (!allowed) {
@@ -505,15 +515,7 @@ function DepartmentTile({
   );
 }
 
-function AttentionRow({
-  label,
-  value,
-  to,
-}: {
-  label: string;
-  value: number;
-  to: RoutePath;
-}) {
+function AttentionRow({ label, value, to }: { label: string; value: number; to: RoutePath }) {
   return (
     <Link
       to={to}

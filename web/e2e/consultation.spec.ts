@@ -19,7 +19,9 @@ async function waitForBootSync(page: Page): Promise<void> {
 }
 
 test.describe('consultation', () => {
-  test('diagnosis and lab order reach the bench, and the result comes back', async ({ browser }) => {
+  test('diagnosis and lab order reach the bench, and the result comes back', async ({
+    browser,
+  }) => {
     const suffix = Date.now().toString().slice(-6);
     const firstName = `Cons${suffix}`;
     const surname = 'Workflow';
@@ -60,7 +62,11 @@ test.describe('consultation', () => {
     await expect(doctor).toHaveURL(/\/consultations\/[0-9a-f-]+$/);
 
     // ── A: a diagnosis, chosen from the ICD-10 shortlist ───────────
-    const diagnosisInput = doctor.locator('section').filter({ hasText: 'Diagnosis' }).locator('input').first();
+    const diagnosisInput = doctor
+      .locator('section')
+      .filter({ hasText: 'Diagnosis' })
+      .locator('input')
+      .first();
     await diagnosisInput.fill('malar');
     await expect(doctor.getByRole('button', { name: /Unspecified malaria/ })).toBeVisible();
     await diagnosisInput.press('Enter');
@@ -78,6 +84,10 @@ test.describe('consultation', () => {
     await lab.goto('/lab');
     const order = lab.locator('article').filter({ hasText: firstName });
     await expect(order).toBeVisible({ timeout: 120_000 });
+    // The order carries a lab invoice created on the doctor's device.
+    await expect(order.getByText('Unpaid · cashier')).toBeVisible({
+      timeout: 60_000,
+    });
 
     await order.getByRole('button', { name: 'Collect specimen' }).click();
 
@@ -88,8 +98,11 @@ test.describe('consultation', () => {
     const resultInputs = awaiting.locator('input');
     await resultInputs.nth(1).fill('Positive');
     await awaiting.getByRole('button', { name: 'Save result' }).click();
+    await awaiting.getByRole('button', { name: 'Complete result' }).click();
 
-    await expect(lab.getByText(/Malaria Parasite: Positive/).first()).toBeVisible({ timeout: 30_000 });
+    await expect(lab.getByText(/Malaria Parasite: Positive/).first()).toBeVisible({
+      timeout: 30_000,
+    });
 
     // Push the result BEFORE the doctor pulls. The lab's own screen updates from
     // its local database the instant the row is written, so asserting on that
@@ -97,10 +110,24 @@ test.describe('consultation', () => {
     // version of this test raced exactly here.
     await forceSync(lab);
 
-    // ── A: the doctor sees the result ──────────────────────────────
+    // ── A: the doctor sees the result in the lab list, and the visit has
+    // returned from `awaiting_lab` to the doctor's queue automatically ──
     await forceSync(doctor);
     await doctor.goto('/lab');
-    await expect(doctor.getByText(/Malaria Parasite: Positive/).first()).toBeVisible({ timeout: 180_000 });
+    await expect(doctor.getByText(/Malaria Parasite: Positive/).first()).toBeVisible({
+      timeout: 180_000,
+    });
+
+    await doctor.goto('/queue');
+    const doctorCard = doctor.locator('article').filter({ hasText: `${firstName} ${surname}` });
+    await expect(doctorCard.getByRole('button', { name: 'Open consultation' })).toBeVisible({
+      timeout: 60_000,
+    });
+    await doctorCard.getByRole('button', { name: 'Open consultation' }).click();
+    await expect(doctor).toHaveURL(/\/consultations\/[0-9a-f-]+$/);
+    await expect(doctor.getByText(/Malaria Parasite: Positive/).first()).toBeVisible({
+      timeout: 30_000,
+    });
 
     await contextA.close();
     await contextB.close();

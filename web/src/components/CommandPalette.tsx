@@ -308,15 +308,17 @@ export function CommandPalette() {
           .toLowerCase()
           .includes(needle),
       )
-      .sort((a, b) =>
-        `${a.surname} ${a.firstName}`.localeCompare(`${b.surname} ${b.firstName}`),
-      )
+      .sort((a, b) => `${a.surname} ${a.firstName}`.localeCompare(`${b.surname} ${b.firstName}`))
       .slice(0, 8);
   }, [allPatients, scope, needle]);
 
   const runDestination = useCallback(
-    (to: Destination) => {
+    (to: Destination, emergency = false) => {
       closePalette();
+      if (emergency) {
+        void navigate({ to: '/patients/new', search: { emergency: true } });
+        return;
+      }
       void navigate({ to });
     },
     [closePalette, navigate],
@@ -351,15 +353,12 @@ export function CommandPalette() {
         label: command.label,
         description: command.description,
         icon: command.icon,
-        run: () => runDestination(command.to),
+        run: () => runDestination(command.to, command.emergency),
       })),
     [commandMatches, runDestination],
   );
 
-  const items = useMemo(
-    () => [...patientItems, ...commandItems],
-    [patientItems, commandItems],
-  );
+  const items = useMemo(() => [...patientItems, ...commandItems], [patientItems, commandItems]);
 
   if (!open) return null;
 
@@ -372,9 +371,7 @@ export function CommandPalette() {
 
     if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setActive((index) =>
-        items.length === 0 ? 0 : (index - 1 + items.length) % items.length,
-      );
+      setActive((index) => (items.length === 0 ? 0 : (index - 1 + items.length) % items.length));
       return;
     }
 
@@ -510,17 +507,13 @@ function PaletteSection({
             className={cn(
               'flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-left',
               'transition-colors duration-100',
-              isActive
-                ? 'bg-spring-50 text-spring-900'
-                : 'text-text hover:bg-surface-sunken',
+              isActive ? 'bg-spring-50 text-spring-900' : 'text-text hover:bg-surface-sunken',
             )}
           >
             <span
               className={cn(
                 'grid size-8 shrink-0 place-items-center rounded-sm',
-                isActive
-                  ? 'bg-spring-100 text-spring-800'
-                  : 'bg-surface-sunken text-text-muted',
+                isActive ? 'bg-spring-100 text-spring-800' : 'bg-surface-sunken text-text-muted',
               )}
             >
               <Icon aria-hidden="true" className="size-4" />

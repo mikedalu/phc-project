@@ -37,6 +37,7 @@ export type SyncableTable =
   | 'prescriptions'
   | 'prescription_items'
   | 'dispenses'
+  | 'dispense_items'
   | 'admissions'
   | 'ward_charges';
 
@@ -57,10 +58,7 @@ function tableHandle(table: SyncableTable): EntityTable<RowBase, 'id'> {
  * sync columns are owned here. A caller that set `serverRev` or `syncState`
  * itself would be corrupting the one thing the server is authoritative about.
  */
-export async function localWrite<T extends RowBase>(
-  table: SyncableTable,
-  row: T,
-): Promise<T> {
+export async function localWrite<T extends RowBase>(table: SyncableTable, row: T): Promise<T> {
   // Refuses when the offline window has closed under `block_writes`. Called
   // BEFORE anything is persisted, so a blocked write leaves no half-state.
   assertCanWrite();

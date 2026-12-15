@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowLeft, Crown } from 'lucide-react';
 import { Route as rootRoute } from '@/routes/__root';
 import { db } from '@/db';
+import { formatMoney } from '@/features/billing/write';
 
 /**
  * Household view.
@@ -26,6 +27,27 @@ function HouseholdPage() {
     [id],
     [],
   );
+  const invoices = useLiveQuery(
+    () => db.invoices.where('householdId').equals(id).toArray(),
+    [id],
+    [],
+  );
+  const charges = useLiveQuery(() => db.charges.toArray(), [], []);
+  const allocations = useLiveQuery(() => db.payment_allocations.toArray(), [], []);
+
+  const householdBalance = invoices
+    .filter((invoice) => invoice.status !== 'void')
+    .reduce((sum, invoice) => {
+      const activeCharges = charges.filter(
+        (charge) => charge.invoiceId === invoice.id && charge.status === 'active',
+      );
+      const chargeIds = new Set(activeCharges.map((charge) => charge.id));
+      const total = activeCharges.reduce((lineSum, charge) => lineSum + charge.amountMinor, 0);
+      const paid = allocations
+        .filter((allocation) => chargeIds.has(allocation.chargeId))
+        .reduce((lineSum, allocation) => lineSum + allocation.amountMinor, 0);
+      return sum + Math.max(0, total - paid);
+    }, 0);
 
   if (household === undefined) {
     return <p className="text-sm text-text-muted">Loading…</p>;
@@ -43,7 +65,10 @@ function HouseholdPage() {
 
   return (
     <div className="space-y-5">
-      <Link to="/patients" className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text">
+      <Link
+        to="/patients"
+        className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text"
+      >
         <ArrowLeft aria-hidden="true" className="size-3.5" />
         Patients
       </Link>
@@ -77,9 +102,15 @@ function HouseholdPage() {
           <caption className="sr-only">Members of this household</caption>
           <thead>
             <tr className="border-b border-border bg-surface-sunken text-xs uppercase tracking-wide text-text-muted">
-              <th scope="col" className="px-4 py-2">Member</th>
-              <th scope="col" className="px-4 py-2">Age</th>
-              <th scope="col" className="px-4 py-2">Phone</th>
+              <th scope="col" className="px-4 py-2">
+                Member
+              </th>
+              <th scope="col" className="px-4 py-2">
+                Age
+              </th>
+              <th scope="col" className="px-4 py-2">
+                Phone
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -100,7 +131,9 @@ function HouseholdPage() {
                       params={{ id: patient.id }}
                       className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
                     >
-                      {isHead ? <Crown aria-hidden="true" className="size-3.5 text-warning" /> : null}
+                      {isHead ? (
+                        <Crown aria-hidden="true" className="size-3.5 text-warning" />
+                      ) : null}
                       {patient.firstName} {patient.surname}
                     </Link>
                     <p className="font-mono text-xs text-text-muted">{patient.patientNumber}</p>
@@ -119,12 +152,20 @@ function HouseholdPage() {
       </section>
 
       <section className="rounded-md border border-border bg-surface p-4">
-        <h2 className="text-sm font-medium text-text">Family balance</h2>
-        <p className="mt-1 text-2xl font-semibold tnum text-text">₦0.00</p>
-        <p className="mt-1 text-xs text-text-muted">
-          Derived from invoices and payments, never stored. Billing arrives in Sprint 6, so this is
-          zero for now rather than a figure to trust.
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-medium text-text">Family balance</h2>
+            <p className="mt-1 text-2xl font-semibold tnum text-text">
+              {formatMoney(householdBalance)}
+            </p>
+            <p className="mt-1 text-xs text-text-muted">
+              Derived from active household invoices minus payments, never stored.
+            </p>
+          </div>
+          <Link to="/billing" className="text-sm text-primary hover:underline">
+            Open billing
+          </Link>
+        </div>
       </section>
     </div>
   );

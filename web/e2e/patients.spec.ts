@@ -52,3 +52,38 @@ test.describe('patient registration', () => {
     await contextB.close();
   });
 });
+
+test.describe('emergency check-in', () => {
+  test('front desk registers and queues an emergency patient in one pass', async ({ browser }) => {
+    const suffix = Date.now().toString().slice(-6);
+    const firstName = `Emerg${suffix}`;
+    const surname = 'CheckIn';
+
+    const context = await browser.newContext();
+    const page = await signIn(context, 'DEMO/STF/0002'); // front desk
+
+    await page.goto('/patients/new?emergency=1');
+    await expect(page.getByRole('heading', { name: 'Emergency check-in' })).toBeVisible();
+
+    await page.getByLabel('First name').fill(firstName);
+    await page.getByLabel('Surname').fill(surname);
+    await page.getByLabel('Sex').selectOption('male');
+    await page.locator('input[type=date]').fill('1985-04-12');
+    await page.getByLabel('Chief complaint').fill('Chest pain and breathlessness');
+    await page.getByRole('button', { name: 'Register patient' }).click();
+
+    await expect(page).toHaveURL('/queue', { timeout: 60_000 });
+    const card = page.locator('article').filter({ hasText: `${firstName} ${surname}` });
+    await expect(card).toBeVisible();
+    await expect(card.getByText('Emergency')).toBeVisible();
+    await expect(card.getByText('Chest pain and breathlessness')).toBeVisible();
+
+    // The profile offers resuming the active visit instead of a second Start visit.
+    await card.getByRole('link', { name: `${firstName} ${surname}` }).click();
+    await expect(page.getByText('Active visit')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open queue' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start visit' })).toHaveCount(0);
+
+    await context.close();
+  });
+});

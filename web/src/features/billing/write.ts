@@ -1,8 +1,15 @@
 import { db } from '@/db';
 import { localWriteMany, type WriteItem } from '@/db/write';
-import { newId, type AllocationRow, type InvoiceRow, type PaymentRow, type PrescriptionRow } from '@/db/types';
+import {
+  newId,
+  type AllocationRow,
+  type InvoiceRow,
+  type PaymentRow,
+  type PrescriptionRow,
+} from '@/db/types';
 import { useSession } from '@/features/auth/session';
 import { nextNumber } from '@/features/patients/number';
+import { advanceOnEvent } from '@/features/queue/write';
 
 /**
  * The cashier's writes.
@@ -55,9 +62,7 @@ export async function takePayment(input: TakePaymentInput): Promise<PaymentRow> 
 
   const outstanding = await invoiceBalance(invoice.id);
   if (input.amountMinor > outstanding) {
-    throw new Error(
-      `That is more than the outstanding balance of ${formatMoney(outstanding)}.`,
-    );
+    throw new Error(`That is more than the outstanding balance of ${formatMoney(outstanding)}.`);
   }
 
   const now = new Date().toISOString();
@@ -126,7 +131,10 @@ export async function takePayment(input: TakePaymentInput): Promise<PaymentRow> 
   // One transaction: money and what it settled must never be separated.
   await localWriteMany([
     { table: 'payments', row: payment },
-    ...allocations.map((a) => ({ table: 'payment_allocations' as const, row: a })),
+    ...allocations.map((a) => ({
+      table: 'payment_allocations' as const,
+      row: a,
+    })),
   ]);
 
   // The status label is derived, but storing it keeps list rendering cheap and
@@ -168,6 +176,18 @@ export async function takePayment(input: TakePaymentInput): Promise<PaymentRow> 
 
   if (followUps.length > 0) {
     await localWriteMany(followUps);
+  }
+
+  if (status === 'paid' && invoice.encounterId) {
+    const releasedPrescription = followUps.some((item) => item.table === 'prescriptions');
+    if (releasedPrescription) {
+      await advanceOnEvent(invoice.encounterId, 'drug_paid');
+    } else {
+      const labOrders = await db.lab_orders.toArray();
+      if (labOrders.some((order) => order.invoiceId === invoice.id)) {
+        await advanceOnEvent(invoice.encounterId, 'lab_paid');
+      }
+    }
   }
 
   return payment;

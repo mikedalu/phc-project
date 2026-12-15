@@ -3,6 +3,8 @@ import { localWrite, localWriteMany } from '@/db/write';
 import { useSession } from '@/features/auth/session';
 import { nextFamilyNumber, nextPatientNumber } from './number';
 import { deriveAge, todayIso, type NewPatientInput } from './write';
+import { buildRegistrationInvoiceRows } from '@/features/billing/charges';
+import type { WriteItem } from '@/db/write';
 
 /**
  * Family registration, client side.
@@ -127,10 +129,21 @@ export async function registerFamily(input: NewFamilyInput): Promise<RegisteredF
     });
   }
 
-  // Household first, then its members — one transaction.
+  // Registration bills for each member; the household is the billing party.
+  const billingRows: WriteItem[] = [];
+  for (const patient of patients) {
+    const bill = await buildRegistrationInvoiceRows(patient);
+    if (bill) {
+      billingRows.push({ table: 'invoices', row: bill.invoice });
+      billingRows.push({ table: 'charges', row: bill.charge });
+    }
+  }
+
+  // Household first, then its members, then their bills — one transaction.
   await localWriteMany([
     { table: 'households', row: household },
     ...patients.map((patient) => ({ table: 'patients' as const, row: patient })),
+    ...billingRows,
   ]);
 
   // Finally the head, as its own queued update, so the foreign key resolves in

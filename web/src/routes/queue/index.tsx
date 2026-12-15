@@ -6,9 +6,11 @@ import { Route as rootRoute } from '@/routes/__root';
 import { db } from '@/db';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { moveStage, recordVitals } from '@/features/queue/write';
+import { canMoveStage, moveStage, recordVitals } from '@/features/queue/write';
 import type { EncounterRow } from '@/db/types';
 import { cn } from '@/lib/cn';
+import { useSession } from '@/features/auth/session';
+import { hasAnyRole } from '@/features/auth/roles';
 
 /**
  * The queue board, derived from `encounters` — an encounter IS the queue entry,
@@ -29,8 +31,13 @@ const COLUMNS: Array<{ stages: string[]; title: string }> = [
   { stages: ['in_consultation'], title: 'In consultation' },
   {
     stages: [
-      'awaiting_lab', 'awaiting_lab_payment', 'lab_done',
-      'awaiting_drug_payment', 'awaiting_pharmacy', 'pharmacy_done', 'admitted',
+      'awaiting_lab',
+      'awaiting_lab_payment',
+      'lab_done',
+      'awaiting_drug_payment',
+      'awaiting_pharmacy',
+      'pharmacy_done',
+      'admitted',
     ],
     title: 'Elsewhere',
   },
@@ -54,7 +61,8 @@ function QueuePage() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-text">Queue</h1>
         <p className="mt-1 text-sm text-text-muted">
-          {encounters.length} active {encounters.length === 1 ? 'visit' : 'visits'} · live from this device
+          {encounters.length} active {encounters.length === 1 ? 'visit' : 'visits'} · live from this
+          device
         </p>
       </header>
 
@@ -68,14 +76,20 @@ function QueuePage() {
             <section key={column.title} className="rounded-md border border-border bg-surface">
               <h2 className="flex items-center justify-between border-b border-border bg-surface-sunken px-3 py-2 text-sm font-medium text-text">
                 {column.title}
-                <span className="rounded-xs bg-surface px-1.5 py-0.5 text-xs text-text-muted">{items.length}</span>
+                <span className="rounded-xs bg-surface px-1.5 py-0.5 text-xs text-text-muted">
+                  {items.length}
+                </span>
               </h2>
               <div className="space-y-2 p-2">
                 {items.length === 0 ? (
                   <p className="px-2 py-6 text-center text-xs text-text-muted">Nobody here.</p>
                 ) : null}
                 {items.map((encounter) => (
-                  <QueueCard key={encounter.id} encounter={encounter} patientName={nameFor(encounter.patientId)} />
+                  <QueueCard
+                    key={encounter.id}
+                    encounter={encounter}
+                    patientName={nameFor(encounter.patientId)}
+                  />
                 ))}
               </div>
             </section>
@@ -84,7 +98,8 @@ function QueuePage() {
       </div>
 
       <p className="text-xs text-text-muted">
-        Start a visit from a patient&rsquo;s profile. The board updates on every device as visits sync.
+        Start a visit from a patient&rsquo;s profile. The board updates on every device as visits
+        sync.
       </p>
     </div>
   );
@@ -92,11 +107,15 @@ function QueuePage() {
 
 function QueueCard({ encounter, patientName }: { encounter: EncounterRow; patientName: string }) {
   const navigate = useNavigate();
+  const roles = useSession((s) => s.user?.roles ?? []);
   const [showVitals, setShowVitals] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const openConsultation = () =>
-    navigate({ to: '/consultations/$encounterId', params: { encounterId: encounter.id } });
+    navigate({
+      to: '/consultations/$encounterId',
+      params: { encounterId: encounter.id },
+    });
 
   const advance = async (to: string) => {
     setBusy(true);
@@ -113,6 +132,12 @@ function QueueCard({ encounter, patientName }: { encounter: EncounterRow; patien
       setBusy(false);
     }
   };
+
+  const stage = encounter.workflowStage;
+  const canLab = hasAnyRole(roles, ['lab_scientist', 'doctor', 'nurse', 'admin']);
+  const canBilling = hasAnyRole(roles, ['cashier', 'front_desk', 'admin']);
+  const canPharmacy = hasAnyRole(roles, ['pharmacist', 'doctor', 'nurse', 'admin']);
+  const canPrescribe = hasAnyRole(roles, ['doctor', 'admin']);
 
   return (
     <article
@@ -131,6 +156,16 @@ function QueueCard({ encounter, patientName }: { encounter: EncounterRow; patien
             {patientName}
           </Link>
           <p className="font-mono text-xs text-text-muted">{encounter.visitNumber}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="rounded-xs bg-surface-sunken px-1.5 py-0.5 text-text-muted">
+              {encounter.encounterType.replaceAll('_', ' ')}
+            </span>
+            {encounter.chiefComplaint ? (
+              <span className="truncate text-text-subtle" title={encounter.chiefComplaint}>
+                {encounter.chiefComplaint}
+              </span>
+            ) : null}
+          </div>
         </div>
         {encounter.priority > 0 ? (
           <span className="rounded-xs bg-danger px-1.5 py-0.5 text-xs font-medium text-text-inverse">
@@ -149,20 +184,83 @@ function QueueCard({ encounter, patientName }: { encounter: EncounterRow; patien
         />
       ) : (
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {encounter.workflowStage === 'registered' ? (
-            <Button size="sm" onClick={() => setShowVitals(true)}>Record vitals</Button>
+          {stage === 'registered' && canMoveStage('vitals_done', roles) ? (
+            <Button size="sm" onClick={() => setShowVitals(true)}>
+              Record vitals
+            </Button>
           ) : null}
-          {encounter.workflowStage === 'vitals_done' ? (
-            <Button size="sm" onClick={() => void advance('awaiting_doctor')} disabled={busy}>Send to doctor</Button>
+          {stage === 'vitals_done' && canMoveStage('awaiting_doctor', roles) ? (
+            <Button size="sm" onClick={() => void advance('awaiting_doctor')} disabled={busy}>
+              Send to doctor
+            </Button>
           ) : null}
-          {encounter.workflowStage === 'awaiting_doctor' ? (
-            <Button size="sm" onClick={() => void advance('in_consultation')} disabled={busy}>Open consultation</Button>
+          {stage === 'awaiting_doctor' && canMoveStage('in_consultation', roles) ? (
+            <Button size="sm" onClick={() => void advance('in_consultation')} disabled={busy}>
+              Open consultation
+            </Button>
           ) : null}
-          {encounter.workflowStage === 'in_consultation' ? (
+          {stage === 'in_consultation' ? (
             <>
-              <Button size="sm" onClick={() => void openConsultation()} disabled={busy}>Resume consultation</Button>
-              <Button size="sm" variant="secondary" onClick={() => void advance('closed')} disabled={busy}>Close visit</Button>
+              <Button size="sm" onClick={() => void openConsultation()} disabled={busy}>
+                Resume consultation
+              </Button>
+              {canMoveStage('closed', roles) ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void advance('closed')}
+                  disabled={busy}
+                >
+                  Close visit
+                </Button>
+              ) : null}
             </>
+          ) : null}
+          {['awaiting_lab', 'awaiting_lab_payment', 'lab_done'].includes(stage) && canLab ? (
+            <Button size="sm" variant="secondary" onClick={() => void navigate({ to: '/lab' })}>
+              Open laboratory
+            </Button>
+          ) : null}
+          {stage === 'lab_done' && canMoveStage('awaiting_doctor', roles) ? (
+            <Button size="sm" onClick={() => void advance('awaiting_doctor')} disabled={busy}>
+              Send to doctor
+            </Button>
+          ) : null}
+          {stage === 'awaiting_drug_payment' && canBilling ? (
+            <Button size="sm" variant="secondary" onClick={() => void navigate({ to: '/billing' })}>
+              Open billing
+            </Button>
+          ) : null}
+          {stage === 'awaiting_pharmacy' && canPharmacy ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void navigate({ to: '/pharmacy' })}
+            >
+              Open pharmacy
+            </Button>
+          ) : null}
+          {stage === 'admitted' ? (
+            <Button size="sm" variant="secondary" onClick={() => void navigate({ to: '/ward' })}>
+              Open ward
+            </Button>
+          ) : null}
+          {[
+            'awaiting_lab',
+            'awaiting_lab_payment',
+            'lab_done',
+            'awaiting_drug_payment',
+            'awaiting_pharmacy',
+            'pharmacy_done',
+          ].includes(stage) && canPrescribe ? (
+            <Button size="sm" onClick={() => void openConsultation()} disabled={busy}>
+              Resume consultation
+            </Button>
+          ) : null}
+          {stage === 'pharmacy_done' && canMoveStage('closed', roles) ? (
+            <Button size="sm" onClick={() => void advance('closed')} disabled={busy}>
+              Close visit
+            </Button>
           ) : null}
         </div>
       )}
@@ -172,8 +270,14 @@ function QueueCard({ encounter, patientName }: { encounter: EncounterRow; patien
 
 function VitalsForm({ encounter, onDone }: { encounter: EncounterRow; onDone: () => void }) {
   const [values, setValues] = useState({
-    bpSystolic: '', bpDiastolic: '', temperatureC: '', pulseRate: '',
-    respiratoryRate: '', heightCm: '', weightKg: '', spo2: '',
+    bpSystolic: '',
+    bpDiastolic: '',
+    temperatureC: '',
+    pulseRate: '',
+    respiratoryRate: '',
+    heightCm: '',
+    weightKg: '',
+    spo2: '',
   });
   const [saving, setSaving] = useState(false);
 
@@ -203,7 +307,10 @@ function VitalsForm({ encounter, onDone }: { encounter: EncounterRow; onDone: ()
 
   const field = (key: keyof typeof values, label: string, suffix?: string, autoFocus = false) => (
     <label className="flex flex-col gap-1">
-      <span className="text-xs text-text-muted">{label}{suffix ? ` (${suffix})` : ''}</span>
+      <span className="text-xs text-text-muted">
+        {label}
+        {suffix ? ` (${suffix})` : ''}
+      </span>
       <Input
         size="sm"
         inputMode="decimal"
@@ -230,8 +337,12 @@ function VitalsForm({ encounter, onDone }: { encounter: EncounterRow; onDone: ()
         {field('weightKg', 'Weight', 'kg')}
       </div>
       <div className="flex gap-2">
-        <Button size="sm" onClick={() => void save()} disabled={saving}>Save vitals</Button>
-        <Button size="sm" variant="ghost" onClick={onDone}>Cancel</Button>
+        <Button size="sm" onClick={() => void save()} disabled={saving}>
+          Save vitals
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onDone}>
+          Cancel
+        </Button>
       </div>
     </div>
   );

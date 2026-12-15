@@ -126,6 +126,8 @@ export interface LabOrderRow extends BaseRow {
   collectedAt: string | null;
   collectedBy: string | null;
   completedAt: string | null;
+  invoiceId: string | null;
+  chargeId: string | null;
 }
 
 /**
@@ -144,6 +146,18 @@ export interface LabResultRow extends BaseRow {
   resultAt: string;
   resultBy: string;
   remarks: string | null;
+}
+
+/** A priced item. Snapshot into the charge it creates; never read back live. */
+export interface TariffRow extends BaseRow {
+  code: string;
+  name: string;
+  category: string;
+  unitPriceMinor: number;
+  unit: string | null;
+  isActive: boolean;
+  effectiveFrom: string;
+  effectiveTo: string | null;
 }
 
 /** The bill. `totalMinor` is a sum of charges, NOT a balance. */
@@ -177,6 +191,8 @@ export interface ChargeRow extends BaseRow {
   amountMinor: number;
   status: 'active' | 'void';
   postedAt: string;
+  voidedAt: string | null;
+  voidReason: string | null;
 }
 
 /**
@@ -196,6 +212,8 @@ export interface PaymentRow extends BaseRow {
   paidAt: string;
   receivedBy: string;
   reversalOfPaymentId: string | null;
+  reversedByPaymentId?: string | null;
+  reversalReason?: string | null;
   notes: string | null;
 }
 
@@ -242,6 +260,13 @@ export interface DispenseRow extends BaseRow {
   dispensedAt: string;
   dispensedBy: string;
   notes: string | null;
+}
+
+/** How much of one drug line left the shelf in a dispense. Append-only. */
+export interface DispenseItemRow extends BaseRow {
+  dispenseId: string;
+  prescriptionItemId: string;
+  quantity: number;
 }
 
 /** One stay in the ward. */

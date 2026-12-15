@@ -1,5 +1,5 @@
 import { db } from '@/db';
-import { localWrite, localWriteMany } from '@/db/write';
+import { localWrite, localWriteMany, type WriteItem } from '@/db/write';
 import {
   newId,
   type ChargeRow,
@@ -11,6 +11,8 @@ import {
 } from '@/db/types';
 import { useSession } from '@/features/auth/session';
 import { nextNumber } from '@/features/patients/number';
+import { resolveLabTariff, resolveTariff } from '@/features/billing/tariffs';
+import { advanceOnEvent } from '@/features/queue/write';
 
 /**
  * The doctor's writes, all local-first.
@@ -19,6 +21,15 @@ import { nextNumber } from '@/features/patients/number';
  * bills against, so it must work with the network down — the same rule as the
  * rest of the clinical record.
  */
+
+async function requireActiveEncounter(encounterId: string) {
+  const encounter = await db.encounters.get(encounterId);
+  if (!encounter) throw new Error('That visit is not on this device.');
+  if (encounter.status !== 'active' || encounter.workflowStage === 'closed') {
+    throw new Error('This visit is closed. Start a new visit to add clinical records.');
+  }
+  return encounter;
+}
 
 export async function addDiagnosis(input: {
   patientId: string;
@@ -31,6 +42,7 @@ export async function addDiagnosis(input: {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot record a diagnosis without a signed-in user.');
   if (!input.description.trim()) throw new Error('A diagnosis needs a description.');
+  await requireActiveEncounter(input.encounterId);
 
   const now = new Date().toISOString();
 
@@ -66,11 +78,14 @@ export async function addLabOrder(input: {
 }): Promise<LabOrderRow> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot raise a lab order without a signed-in user.');
+  const encounter = await requireActiveEncounter(input.encounterId);
 
   const now = new Date().toISOString();
+  const orderId = newId();
+  const tariff = await resolveLabTariff(input.testCode.trim());
 
-  return localWrite<LabOrderRow>('lab_orders', {
-    id: newId(),
+  const order: LabOrderRow = {
+    id: orderId,
     patientId: input.patientId,
     encounterId: input.encounterId,
     orderNumber: await nextNumber('LAB'),
@@ -85,6 +100,8 @@ export async function addLabOrder(input: {
     collectedAt: null,
     collectedBy: null,
     completedAt: null,
+    invoiceId: null,
+    chargeId: null,
     revision: 1,
     serverRev: 0,
     syncState: 'pending',
@@ -93,7 +110,79 @@ export async function addLabOrder(input: {
     updatedAt: now,
     createdBy: userID,
     updatedBy: userID,
-  });
+  };
+
+  if (tariff.priceMinor > 0) {
+    const patient = await db.patients.get(input.patientId);
+    if (!patient) throw new Error('That patient is not on this device.');
+
+    const invoiceId = newId();
+    const chargeId = newId();
+    order.invoiceId = invoiceId;
+    order.chargeId = chargeId;
+
+    const invoice: InvoiceRow = {
+      id: invoiceId,
+      invoiceNumber: await nextNumber('INV'),
+      patientId: patient.id,
+      householdId: patient.householdId,
+      encounterId: encounter.id,
+      invoiceType: 'lab',
+      status: 'unpaid',
+      totalMinor: tariff.priceMinor,
+      issuedAt: now,
+      issuedBy: userID,
+      voidedAt: null,
+      voidReason: null,
+      notes: null,
+      revision: 1,
+      serverRev: 0,
+      syncState: 'pending',
+      deletedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      createdBy: userID,
+      updatedBy: userID,
+    };
+
+    const charge: ChargeRow = {
+      id: chargeId,
+      invoiceId,
+      patientId: patient.id,
+      householdId: patient.householdId,
+      chargeType: 'lab',
+      tariffId: tariff.tariffId,
+      description: input.testName.trim(),
+      referenceId: orderId,
+      referenceType: 'lab_order',
+      quantity: 1,
+      unitPriceMinor: tariff.priceMinor,
+      amountMinor: tariff.priceMinor,
+      status: 'active',
+      postedAt: now,
+      voidedAt: null,
+      voidReason: null,
+      revision: 1,
+      serverRev: 0,
+      syncState: 'pending',
+      deletedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      createdBy: userID,
+      updatedBy: userID,
+    };
+
+    await localWriteMany([
+      { table: 'invoices', row: invoice },
+      { table: 'charges', row: charge },
+      { table: 'lab_orders', row: order },
+    ]);
+  } else {
+    await localWrite<LabOrderRow>('lab_orders', order);
+  }
+
+  await advanceOnEvent(encounter.id, 'lab_ordered');
+  return order;
 }
 
 /**
@@ -124,9 +213,11 @@ export async function addPrescription(input: {
   encounterId: string;
   lines: PrescriptionLine[];
   notes?: string | null;
+  prescriptionType?: PrescriptionRow['prescriptionType'];
 }): Promise<{ prescriptionId: string; totalMinor: number }> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot prescribe without a signed-in user.');
+  await requireActiveEncounter(input.encounterId);
   if (input.lines.length === 0) throw new Error('A prescription needs at least one drug.');
 
   const lines = input.lines.filter((l) => l.drugName.trim() && l.quantity > 0);
@@ -140,7 +231,10 @@ export async function addPrescription(input: {
   }
 
   const now = new Date().toISOString();
-  const total = lines.reduce((sum, l) => sum + Math.round(l.unitPriceMinor * l.quantity), 0);
+  const drugsTotal = lines.reduce((sum, l) => sum + Math.round(l.unitPriceMinor * l.quantity), 0);
+  const dispensingTariff = await resolveTariff('DRUG_DISP');
+  const dispensingFee = dispensingTariff?.priceMinor ?? 0;
+  const total = drugsTotal + dispensingFee;
 
   const patient = await db.patients.get(input.patientId);
   if (!patient) throw new Error('That patient is not on this device.');
@@ -148,6 +242,7 @@ export async function addPrescription(input: {
   const prescriptionId = newId();
   const invoiceId = newId();
   const chargeId = newId();
+  const feeChargeId = newId();
 
   const invoice: InvoiceRow = {
     id: invoiceId,
@@ -173,37 +268,72 @@ export async function addPrescription(input: {
     updatedBy: userID,
   };
 
-  const charge: ChargeRow = {
-    id: chargeId,
-    invoiceId,
-    patientId: patient.id,
-    householdId: patient.householdId,
-    chargeType: 'drug',
-    tariffId: null,
-    description: `Prescription · ${lines.length} item${lines.length === 1 ? '' : 's'}`,
-    referenceId: prescriptionId,
-    referenceType: 'prescription',
-    quantity: 1,
-    unitPriceMinor: total,
-    amountMinor: total,
-    status: 'active',
-    postedAt: now,
-    revision: 1,
-    serverRev: 0,
-    syncState: 'pending',
-    deletedAt: null,
-    createdAt: now,
-    updatedAt: now,
-    createdBy: userID,
-    updatedBy: userID,
-  };
+  const drugCharge: ChargeRow | null =
+    drugsTotal > 0
+      ? {
+          id: chargeId,
+          invoiceId,
+          patientId: patient.id,
+          householdId: patient.householdId,
+          chargeType: 'drug',
+          tariffId: null,
+          description: `Prescription · ${lines.length} item${lines.length === 1 ? '' : 's'}`,
+          referenceId: prescriptionId,
+          referenceType: 'prescription',
+          quantity: 1,
+          unitPriceMinor: drugsTotal,
+          amountMinor: drugsTotal,
+          status: 'active',
+          postedAt: now,
+          voidedAt: null,
+          voidReason: null,
+          revision: 1,
+          serverRev: 0,
+          syncState: 'pending',
+          deletedAt: null,
+          createdAt: now,
+          updatedAt: now,
+          createdBy: userID,
+          updatedBy: userID,
+        }
+      : null;
+
+  const feeCharge: ChargeRow | null =
+    dispensingFee > 0
+      ? {
+          id: feeChargeId,
+          invoiceId,
+          patientId: patient.id,
+          householdId: patient.householdId,
+          chargeType: 'drug',
+          tariffId: dispensingTariff?.tariffId ?? null,
+          description: dispensingTariff?.name ?? 'Dispensing fee',
+          referenceId: prescriptionId,
+          referenceType: 'prescription_fee',
+          quantity: 1,
+          unitPriceMinor: dispensingFee,
+          amountMinor: dispensingFee,
+          status: 'active',
+          postedAt: now,
+          voidedAt: null,
+          voidReason: null,
+          revision: 1,
+          serverRev: 0,
+          syncState: 'pending',
+          deletedAt: null,
+          createdAt: now,
+          updatedAt: now,
+          createdBy: userID,
+          updatedBy: userID,
+        }
+      : null;
 
   const prescription: PrescriptionRow = {
     id: prescriptionId,
     prescriptionNumber: await nextNumber('RX'),
     patientId: patient.id,
     encounterId: input.encounterId,
-    prescriptionType: 'opd',
+    prescriptionType: input.prescriptionType ?? 'opd',
     status: 'pending_payment',
     prescribedAt: now,
     prescribedBy: userID,
@@ -229,7 +359,7 @@ export async function addPrescription(input: {
     quantityPrescribed: line.quantity,
     route: null,
     instructions: null,
-    chargeId,
+    chargeId: drugCharge ? chargeId : null,
     unitPriceMinor: line.unitPriceMinor,
     amountMinor: Math.round(line.unitPriceMinor * line.quantity),
     revision: 1,
@@ -242,13 +372,14 @@ export async function addPrescription(input: {
     updatedBy: userID,
   }));
 
-  // Dependency order: invoice -> charge -> prescription -> items.
-  await localWriteMany([
-    { table: 'invoices', row: invoice },
-    { table: 'charges', row: charge },
-    { table: 'prescriptions', row: prescription },
-    ...items.map((item) => ({ table: 'prescription_items' as const, row: item })),
-  ]);
+  // Dependency order: invoice -> charges -> prescription -> items.
+  const writes: WriteItem[] = [{ table: 'invoices', row: invoice }];
+  if (drugCharge) writes.push({ table: 'charges', row: drugCharge });
+  if (feeCharge) writes.push({ table: 'charges', row: feeCharge });
+  writes.push({ table: 'prescriptions', row: prescription });
+  for (const item of items) writes.push({ table: 'prescription_items', row: item });
+  await localWriteMany(writes);
 
+  await advanceOnEvent(input.encounterId, 'prescription_created');
   return { prescriptionId, totalMinor: total };
 }

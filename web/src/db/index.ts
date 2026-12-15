@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type {
   DeviceKeyRow,
+  DispenseItemRow,
   DispenseRow,
   DiagnosisRow,
   AdmissionRow,
@@ -22,6 +23,7 @@ import type {
   SessionRow,
   SyncMeta,
   SyncProbeRow,
+  TariffRow,
   WardChargeRow,
   VitalsRow,
 } from './types';
@@ -65,8 +67,10 @@ export const db = new Dexie('phc_records') as Dexie & {
   prescriptions: EntityTable<PrescriptionRow, 'id'>;
   prescription_items: EntityTable<PrescriptionItemRow, 'id'>;
   dispenses: EntityTable<DispenseRow, 'id'>;
+  dispense_items: EntityTable<DispenseItemRow, 'id'>;
   admissions: EntityTable<AdmissionRow, 'id'>;
   ward_charges: EntityTable<WardChargeRow, 'id'>;
+  tariffs: EntityTable<TariffRow, 'id'>;
 
   // ── local-only infrastructure (never synced) ────────────────────────
   outbox: EntityTable<OutboxEntry, 'id'>;
@@ -198,6 +202,22 @@ db.version(12).stores({
   ward_charges: 'id, admissionId, patientId, chargeDate, serverRev, syncState',
 });
 
+/**
+ * v13 — tariffs.
+ *
+ * Prices are read here when a lab order (or later a consultation/drug charge)
+ * is created. The charge snapshots the price, so a later tariff edit never
+ * rewrites an issued invoice.
+ */
+db.version(13).stores({
+  tariffs: 'id, code, category, isActive, serverRev, syncState',
+});
+
+/** v14 — per-item dispense quantities (partial dispensing). */
+db.version(14).stores({
+  dispense_items: 'id, dispenseId, prescriptionItemId, serverRev, syncState',
+});
+
 db.version(11).stores({
   prescriptions: 'id, patientId, encounterId, status, prescribedAt, serverRev, syncState',
   prescription_items: 'id, prescriptionId, serverRev, syncState',
@@ -221,7 +241,8 @@ db.version(8).stores({
 });
 
 db.version(7).stores({
-  encounters: 'id, patientId, workflowStage, status, priority, queuedAt, updatedAt, serverRev, syncState',
+  encounters:
+    'id, patientId, workflowStage, status, priority, queuedAt, updatedAt, serverRev, syncState',
   vitals: 'id, patientId, encounterId, recordedAt, updatedAt, serverRev, syncState',
 });
 

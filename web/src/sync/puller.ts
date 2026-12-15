@@ -4,6 +4,7 @@ import type {
   AllocationRow,
   ChargeRow,
   DiagnosisRow,
+  DispenseItemRow,
   DispenseRow,
   InvoiceRow,
   PaymentRow,
@@ -15,6 +16,7 @@ import type {
   LabResultRow,
   PatientRow,
   SyncProbeRow,
+  TariffRow,
   WardChargeRow,
   VitalsRow,
 } from '@/db/types';
@@ -67,7 +69,10 @@ export async function pullOnce(): Promise<PullOutcome> {
 
   if (data.fullResyncRequired) {
     await db.syncMeta.put({ key: 'fullResyncRequired', value: true });
-    await db.syncMeta.put({ key: 'lastError', value: data.reason ?? 'resync_required' });
+    await db.syncMeta.put({
+      key: 'lastError',
+      value: data.reason ?? 'resync_required',
+    });
     return { applied: 0, hasMore: false, needsResync: true };
   }
 
@@ -125,26 +130,70 @@ interface RowStore {
   put: (row: RowLike) => Promise<unknown>;
 }
 
-const ADAPTERS: Record<string, { table: RowStore; adapt: (raw: Record<string, unknown>) => RowLike }> = {
+const ADAPTERS: Record<
+  string,
+  { table: RowStore; adapt: (raw: Record<string, unknown>) => RowLike }
+> = {
   // The cast is contained here: the loop only needs `id`, `serverRev` and
   // `syncState`, and each table's real type is enforced by its own adapter.
-  sync_probe: { table: db.sync_probe as unknown as RowStore, adapt: toProbeRow },
+  sync_probe: {
+    table: db.sync_probe as unknown as RowStore,
+    adapt: toProbeRow,
+  },
   patients: { table: db.patients as unknown as RowStore, adapt: toPatientRow },
-  households: { table: db.households as unknown as RowStore, adapt: toHouseholdRow },
-  encounters: { table: db.encounters as unknown as RowStore, adapt: toEncounterRow },
-  lab_orders: { table: db.lab_orders as unknown as RowStore, adapt: toLabOrderRow },
-  lab_results: { table: db.lab_results as unknown as RowStore, adapt: toLabResultRow },
-  diagnoses: { table: db.diagnoses as unknown as RowStore, adapt: toDiagnosisRow },
+  households: {
+    table: db.households as unknown as RowStore,
+    adapt: toHouseholdRow,
+  },
+  encounters: {
+    table: db.encounters as unknown as RowStore,
+    adapt: toEncounterRow,
+  },
+  lab_orders: {
+    table: db.lab_orders as unknown as RowStore,
+    adapt: toLabOrderRow,
+  },
+  lab_results: {
+    table: db.lab_results as unknown as RowStore,
+    adapt: toLabResultRow,
+  },
+  diagnoses: {
+    table: db.diagnoses as unknown as RowStore,
+    adapt: toDiagnosisRow,
+  },
   invoices: { table: db.invoices as unknown as RowStore, adapt: toInvoiceRow },
   charges: { table: db.charges as unknown as RowStore, adapt: toChargeRow },
   payments: { table: db.payments as unknown as RowStore, adapt: toPaymentRow },
-  payment_allocations: { table: db.payment_allocations as unknown as RowStore, adapt: toAllocationRow },
-  prescriptions: { table: db.prescriptions as unknown as RowStore, adapt: toPrescriptionRow },
-  prescription_items: { table: db.prescription_items as unknown as RowStore, adapt: toPrescriptionItemRow },
-  dispenses: { table: db.dispenses as unknown as RowStore, adapt: toDispenseRow },
-  admissions: { table: db.admissions as unknown as RowStore, adapt: toAdmissionRow },
-  ward_charges: { table: db.ward_charges as unknown as RowStore, adapt: toWardChargeRow },
+  payment_allocations: {
+    table: db.payment_allocations as unknown as RowStore,
+    adapt: toAllocationRow,
+  },
+  prescriptions: {
+    table: db.prescriptions as unknown as RowStore,
+    adapt: toPrescriptionRow,
+  },
+  prescription_items: {
+    table: db.prescription_items as unknown as RowStore,
+    adapt: toPrescriptionItemRow,
+  },
+  dispenses: {
+    table: db.dispenses as unknown as RowStore,
+    adapt: toDispenseRow,
+  },
+  dispense_items: {
+    table: db.dispense_items as unknown as RowStore,
+    adapt: toDispenseItemRow,
+  },
+  admissions: {
+    table: db.admissions as unknown as RowStore,
+    adapt: toAdmissionRow,
+  },
+  ward_charges: {
+    table: db.ward_charges as unknown as RowStore,
+    adapt: toWardChargeRow,
+  },
   vitals: { table: db.vitals as unknown as RowStore, adapt: toVitalsRow },
+  tariffs: { table: db.tariffs as unknown as RowStore, adapt: toTariffRow },
 };
 
 /**
@@ -176,7 +225,10 @@ export function toHouseholdRow(raw: Record<string, unknown>): HouseholdRow {
  * database takes longer than the client's timeout — the device then looks empty
  * with nothing to press.
  */
-export async function applySnapshotRows(table: string, rows: Record<string, unknown>[]): Promise<number> {
+export async function applySnapshotRows(
+  table: string,
+  rows: Record<string, unknown>[],
+): Promise<number> {
   const adapter = ADAPTERS[table];
   if (!adapter) return 0;
 
@@ -236,6 +288,10 @@ export function toDispenseRow(raw: Record<string, unknown>): DispenseRow {
   return toSynced<DispenseRow>(raw);
 }
 
+export function toDispenseItemRow(raw: Record<string, unknown>): DispenseItemRow {
+  return toSynced<DispenseItemRow>(raw);
+}
+
 export function toAdmissionRow(raw: Record<string, unknown>): AdmissionRow {
   return toSynced<AdmissionRow>(raw);
 }
@@ -246,6 +302,10 @@ export function toWardChargeRow(raw: Record<string, unknown>): WardChargeRow {
 
 export function toPaymentRow(raw: Record<string, unknown>): PaymentRow {
   return toSynced<PaymentRow>(raw);
+}
+
+export function toTariffRow(raw: Record<string, unknown>): TariffRow {
+  return toSynced<TariffRow>(raw);
 }
 
 export function toAllocationRow(raw: Record<string, unknown>): AllocationRow {

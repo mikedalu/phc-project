@@ -1,7 +1,8 @@
-import { localWrite } from '@/db/write';
+import { localWrite, localWriteMany } from '@/db/write';
 import { newId, type PatientRow } from '@/db/types';
 import { useSession } from '@/features/auth/session';
 import { nextPatientNumber } from './number';
+import { buildRegistrationInvoiceRows } from '@/features/billing/charges';
 
 /**
  * Registers a patient on this device.
@@ -115,6 +116,16 @@ export async function registerPatient(input: NewPatientInput): Promise<PatientRo
     createdBy: userID,
     updatedBy: userID,
   };
+
+  const registrationBill = await buildRegistrationInvoiceRows(row);
+  if (registrationBill) {
+    await localWriteMany([
+      { table: 'patients', row },
+      { table: 'invoices', row: registrationBill.invoice },
+      { table: 'charges', row: registrationBill.charge },
+    ]);
+    return row;
+  }
 
   return localWrite('patients', row);
 }

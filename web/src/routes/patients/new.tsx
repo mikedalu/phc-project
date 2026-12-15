@@ -10,6 +10,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/ui/form-field';
 import { registerPatient, findLocalDuplicates } from '@/features/patients/write';
+import { startVisit } from '@/features/queue/write';
+import { VisitStartFields, type VisitStartValues } from '@/components/VisitStartFields';
+import type { EncounterRow } from '@/db/types';
 import type { PatientRow } from '@/db/types';
 import { humanError } from '@/lib/errors';
 
@@ -29,6 +32,12 @@ import { humanError } from '@/lib/errors';
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: '/patients/new',
+  validateSearch: (search: Record<string, unknown>): { emergency?: boolean } => ({
+    emergency:
+      search.emergency === true || search.emergency === '1' || search.emergency === 'true'
+        ? true
+        : undefined,
+  }),
   component: NewPatientPage,
 });
 
@@ -51,6 +60,12 @@ const schema = z
     bloodGroup: z.string().optional(),
     genotype: z.string().optional(),
     allergies: z.string().optional(),
+    startVisit: z.boolean().optional(),
+    encounterType: z
+      .enum(['opd', 'anc', 'immunisation', 'emergency', 'follow_up', 'inpatient'])
+      .optional(),
+    priority: z.enum(['0', '1', '2']).optional(),
+    chiefComplaint: z.string().optional(),
   })
   .superRefine((values, ctx) => {
     if (values.ageMode === 'dob' && !values.dateOfBirth) {
@@ -69,6 +84,7 @@ type Values = z.infer<typeof schema>;
 
 function NewPatientPage() {
   const navigate = useNavigate();
+  const { emergency = false } = Route.useSearch();
   const [saving, setSaving] = useState(false);
   const [duplicates, setDuplicates] = useState<PatientRow[] | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -77,6 +93,7 @@ function NewPatientPage() {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -98,10 +115,18 @@ function NewPatientPage() {
       bloodGroup: '',
       genotype: '',
       allergies: '',
+      startVisit: emergency,
+      encounterType: emergency ? 'emergency' : 'opd',
+      priority: emergency ? '2' : '0',
+      chiefComplaint: '',
     },
   });
 
   const ageMode = watch('ageMode');
+  const startVisitNow = Boolean(watch('startVisit'));
+  const encounterType = (watch('encounterType') ?? 'opd') as EncounterRow['encounterType'];
+  const priority = Number(watch('priority') ?? '0') as VisitStartValues['priority'];
+  const chiefComplaint = watch('chiefComplaint') ?? '';
 
   const save = async (values: Values) => {
     setSaving(true);
@@ -126,12 +151,25 @@ function NewPatientPage() {
         allergies: values.allergies || null,
       });
 
+      if (values.startVisit) {
+        await startVisit({
+          patientId: row.id,
+          householdId: row.householdId,
+          encounterType: values.encounterType ?? 'opd',
+          priority: Number(values.priority ?? '0') as VisitStartValues['priority'],
+          chiefComplaint: values.chiefComplaint?.trim() || null,
+        });
+      }
+
+      const savedMessage = navigator.onLine
+        ? `Registered ${row.patientNumber}`
+        : `Saved on this device as ${row.patientNumber}. It will sync when the connection returns.`;
       toast.success(
-        navigator.onLine
-          ? `Registered ${row.patientNumber}`
-          : `Saved on this device as ${row.patientNumber}. It will sync when the connection returns.`,
+        values.startVisit ? `${savedMessage} · checked in to the queue.` : savedMessage,
       );
-      await navigate({ to: '/patients/$id', params: { id: row.id } });
+      await navigate(
+        values.startVisit ? { to: '/queue' } : { to: '/patients/$id', params: { id: row.id } },
+      );
     } catch (error) {
       toast.error(humanError(error, 'Could not register the patient.'));
       setSaving(false);
@@ -157,23 +195,40 @@ function NewPatientPage() {
 
   return (
     <div className="space-y-5">
-      <Link to="/patients" className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text">
+      <Link
+        to="/patients"
+        className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text"
+      >
         <ArrowLeft aria-hidden="true" className="size-3.5" />
         Patients
       </Link>
 
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-text">Register a patient</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-text">
+          {emergency ? 'Emergency check-in' : 'Register a patient'}
+        </h1>
         <p className="mt-1 text-sm text-text-muted">
-          Saved on this device first. The record syncs when a connection is available.
+          {emergency
+            ? 'Register and add directly to the triage queue with emergency priority.'
+            : 'Saved on this device first. The record syncs when a connection is available.'}
         </p>
       </header>
 
-      {duplicates ? (
+      {emergency ? (
         <section
-          role="alert"
-          className="rounded-md border border-warning/30 bg-warning-soft p-4"
+          role="status"
+          className="flex items-start gap-2 rounded-md border border-danger/30 bg-danger-soft p-3 text-sm text-danger-fg"
         >
+          <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p>
+            Emergency check-in is pre-set to start a visit immediately at emergency priority. Add
+            the chief complaint so the nurse and doctor know what to prepare.
+          </p>
+        </section>
+      ) : null}
+
+      {duplicates ? (
+        <section role="alert" className="rounded-md border border-warning/30 bg-warning-soft p-4">
           <div className="flex items-start gap-2">
             <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning-fg" />
             <div>
@@ -222,14 +277,17 @@ function NewPatientPage() {
       >
         <FormField label="First name" required error={errors.firstName?.message}>
           {(field) => (
-            <Input {...register('firstName')} id={field.id} aria-invalid={field.invalid} autoFocus />
+            <Input
+              {...register('firstName')}
+              id={field.id}
+              aria-invalid={field.invalid}
+              autoFocus
+            />
           )}
         </FormField>
 
         <FormField label="Surname" required error={errors.surname?.message}>
-          {(field) => (
-            <Input {...register('surname')} id={field.id} aria-invalid={field.invalid} />
-          )}
+          {(field) => <Input {...register('surname')} id={field.id} aria-invalid={field.invalid} />}
         </FormField>
 
         <FormField label="Middle name" error={errors.middleName?.message}>
@@ -254,7 +312,8 @@ function NewPatientPage() {
         <fieldset className="sm:col-span-2">
           <legend className="text-base font-medium text-text">Age</legend>
           <p className="mt-1 text-sm text-text-muted">
-            A date of birth is better when you have it. An estimate is honest; an invented date is not.
+            A date of birth is better when you have it. An estimate is honest; an invented date is
+            not.
           </p>
 
           <div className="mt-2 flex gap-4">
@@ -270,18 +329,31 @@ function NewPatientPage() {
             {ageMode === 'dob' ? (
               <FormField label="Date of birth" required error={errors.dateOfBirth?.message}>
                 {(field) => (
-                  <Input type="date" max={new Date().toISOString().slice(0, 10)} {...register('dateOfBirth')} id={field.id} aria-invalid={field.invalid} />
+                  <Input
+                    type="date"
+                    max={new Date().toISOString().slice(0, 10)}
+                    {...register('dateOfBirth')}
+                    id={field.id}
+                    aria-invalid={field.invalid}
+                  />
                 )}
               </FormField>
             ) : (
               <>
                 <FormField label="Years" error={errors.ageYears?.message}>
                   {(field) => (
-                    <Input inputMode="numeric" {...register('ageYears')} id={field.id} aria-invalid={field.invalid} />
+                    <Input
+                      inputMode="numeric"
+                      {...register('ageYears')}
+                      id={field.id}
+                      aria-invalid={field.invalid}
+                    />
                   )}
                 </FormField>
                 <FormField label="Months" hint="Under 2 years">
-                  {(field) => <Input inputMode="numeric" {...register('ageMonths')} id={field.id} />}
+                  {(field) => (
+                    <Input inputMode="numeric" {...register('ageMonths')} id={field.id} />
+                  )}
                 </FormField>
               </>
             )}
@@ -326,9 +398,7 @@ function NewPatientPage() {
         </FormField>
 
         <FormField label="Blood group">
-          {(field) => (
-            <Input {...register('bloodGroup')} id={field.id} placeholder="A+ / O−" />
-          )}
+          {(field) => <Input {...register('bloodGroup')} id={field.id} placeholder="A+ / O−" />}
         </FormField>
 
         <FormField label="Genotype">
@@ -338,6 +408,30 @@ function NewPatientPage() {
         <FormField label="Allergies" className="sm:col-span-2">
           {(field) => <Input {...register('allergies')} id={field.id} />}
         </FormField>
+
+        <fieldset className="rounded-sm border border-border p-4 sm:col-span-2">
+          <legend className="px-1 text-base font-medium text-text">Visit check-in</legend>
+          <label className="flex items-center gap-2 text-sm text-text">
+            <input type="checkbox" {...register('startVisit')} />
+            Start a visit now and add the patient to the queue
+          </label>
+          <p className="mt-1 text-sm text-text-muted">
+            Leave unchecked to register the record only and start a visit later from the patient
+            profile.
+          </p>
+          {startVisitNow ? (
+            <div className="mt-4">
+              <VisitStartFields
+                value={{ encounterType, priority, chiefComplaint }}
+                onChange={(next) => {
+                  setValue('encounterType', next.encounterType);
+                  setValue('priority', String(next.priority) as '0' | '1' | '2');
+                  setValue('chiefComplaint', next.chiefComplaint);
+                }}
+              />
+            </div>
+          ) : null}
+        </fieldset>
 
         <datalist id="tribes">
           <option value="Hausa" />

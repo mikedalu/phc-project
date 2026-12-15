@@ -661,6 +661,8 @@ var labOrderColumnsForSync = []columnSpec{
 	{Field: "collectedAt", SQL: "collected_at", Kind: kindTimestamp},
 	{Field: "collectedBy", SQL: "collected_by", Kind: kindUUID},
 	{Field: "completedAt", SQL: "completed_at", Kind: kindTimestamp},
+	{Field: "invoiceId", SQL: "invoice_id", Kind: kindUUID},
+	{Field: "chargeId", SQL: "charge_id", Kind: kindUUID},
 }
 
 // diagnosisColumnsForSync: no update path, like every other clinical fact.
@@ -722,6 +724,9 @@ var chargeColumnsForSync = []columnSpec{
 	{Field: "amountMinor", SQL: "amount_minor", Kind: kindInt64},
 	{Field: "status", SQL: "status", Kind: kindText},
 	{Field: "postedAt", SQL: "posted_at", Kind: kindTimestamp},
+	{Field: "voidedAt", SQL: "voided_at", Kind: kindTimestamp},
+	{Field: "voidedBy", SQL: "voided_by", Kind: kindUUID},
+	{Field: "voidReason", SQL: "void_reason", Kind: kindText},
 }
 
 var paymentInsertOnly = []columnSpec{
@@ -741,6 +746,8 @@ var paymentColumnsForSync = []columnSpec{
 	{Field: "paidAt", SQL: "paid_at", Kind: kindTimestamp},
 	{Field: "receivedBy", SQL: "received_by", Kind: kindUUID},
 	{Field: "reversalOfPaymentId", SQL: "reversal_of_payment_id", Kind: kindUUID},
+	{Field: "reversedByPaymentId", SQL: "reversed_by_payment_id", Kind: kindUUID},
+	{Field: "reversalReason", SQL: "reversal_reason", Kind: kindText},
 	{Field: "notes", SQL: "notes", Kind: kindText},
 }
 
@@ -792,6 +799,12 @@ var dispenseColumnsForSync = []columnSpec{
 	{Field: "dispensedAt", SQL: "dispensed_at", Kind: kindTimestamp},
 	{Field: "dispensedBy", SQL: "dispensed_by", Kind: kindUUID},
 	{Field: "notes", SQL: "notes", Kind: kindText},
+}
+
+var dispenseItemColumnsForSync = []columnSpec{
+	{Field: "dispenseId", SQL: "dispense_id", Kind: kindUUID, Required: true},
+	{Field: "prescriptionItemId", SQL: "prescription_item_id", Kind: kindUUID, Required: true},
+	{Field: "quantity", SQL: "quantity", Kind: kindFloat, Required: true},
 }
 
 // ─── ward ──────────────────────────────────────────────────────────

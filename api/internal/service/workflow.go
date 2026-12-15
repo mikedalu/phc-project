@@ -57,7 +57,7 @@ func NextStages(from string) []string {
 // still verifies the actor is active and holds a clinical role.
 var stageRoles = map[string][]domain.Role{
 	domain.StageVitalsDone:      {domain.RoleNurse, domain.RoleDoctor, domain.RoleAdmin},
-	domain.StageAwaitingDoctor:  {domain.RoleNurse, domain.RoleFrontDesk, domain.RoleAdmin},
+	domain.StageAwaitingDoctor:  {domain.RoleNurse, domain.RoleDoctor, domain.RoleFrontDesk, domain.RoleAdmin},
 	domain.StageInConsultation:  {domain.RoleDoctor, domain.RoleAdmin},
 	domain.StageAwaitingLab:     {domain.RoleDoctor, domain.RoleAdmin},
 	domain.StageAwaitingLabPay:  {domain.RoleNurse, domain.RoleDoctor, domain.RoleCashier, domain.RoleAdmin},

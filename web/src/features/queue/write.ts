@@ -3,6 +3,8 @@ import { localWrite } from '@/db/write';
 import { newId, type EncounterRow, type VitalsRow } from '@/db/types';
 import { useSession } from '@/features/auth/session';
 import { nextVisitNumber } from '@/features/patients/number';
+import { hasAnyRole } from '@/features/auth/roles';
+import { createConsultationCharge } from '@/features/billing/charges';
 
 /**
  * The workflow, client side.
@@ -22,7 +24,13 @@ const TRANSITIONS: Record<string, string[]> = {
   registered: ['vitals_done'],
   vitals_done: ['awaiting_doctor'],
   awaiting_doctor: ['in_consultation'],
-  in_consultation: ['awaiting_lab', 'awaiting_drug_payment', 'awaiting_pharmacy', 'admitted', 'closed'],
+  in_consultation: [
+    'awaiting_lab',
+    'awaiting_drug_payment',
+    'awaiting_pharmacy',
+    'admitted',
+    'closed',
+  ],
   awaiting_lab: ['awaiting_lab_payment', 'lab_done'],
   awaiting_lab_payment: ['awaiting_lab'],
   lab_done: ['awaiting_doctor'],
@@ -32,8 +40,81 @@ const TRANSITIONS: Record<string, string[]> = {
   admitted: ['closed'],
 };
 
+const STAGE_ROLES: Record<string, string[]> = {
+  vitals_done: ['nurse', 'doctor', 'admin'],
+  awaiting_doctor: ['nurse', 'doctor', 'front_desk', 'admin'],
+  in_consultation: ['doctor', 'admin'],
+  awaiting_lab: ['doctor', 'admin'],
+  awaiting_lab_payment: ['nurse', 'doctor', 'cashier', 'admin'],
+  lab_done: ['lab_scientist', 'admin'],
+  awaiting_drug_payment: ['doctor', 'admin'],
+  awaiting_pharmacy: ['cashier', 'admin'],
+  pharmacy_done: ['pharmacist', 'admin'],
+  admitted: ['doctor', 'admin'],
+  closed: ['doctor', 'nurse', 'admin'],
+};
+
 export function nextStages(stage: string): string[] {
   return TRANSITIONS[stage] ?? [];
+}
+
+/** Mirrors the server's stageRoles map so the UI cannot offer a forbidden move. */
+export function canMoveStage(to: string, roles: readonly string[]): boolean {
+  const allowed = STAGE_ROLES[to];
+  return Boolean(allowed?.some((role) => roles.includes(role)));
+}
+
+export type WorkflowEvent =
+  | 'lab_ordered'
+  | 'prescription_created'
+  | 'lab_paid'
+  | 'drug_paid'
+  | 'lab_resulted'
+  | 'dispensed'
+  | 'pharmacy_complete'
+  | 'referred';
+
+const EVENT_STAGES: Record<WorkflowEvent, string[]> = {
+  lab_ordered: ['awaiting_lab'],
+  prescription_created: ['awaiting_drug_payment'],
+  lab_paid: ['awaiting_lab_payment', 'awaiting_lab'],
+  drug_paid: ['awaiting_drug_payment', 'awaiting_pharmacy'],
+  lab_resulted: ['lab_done', 'awaiting_doctor'],
+  dispensed: ['awaiting_pharmacy', 'pharmacy_done'],
+  pharmacy_complete: ['pharmacy_done', 'closed'],
+  referred: ['closed'],
+};
+
+/**
+ * Advances an active visit after a clinical or billing event.
+ *
+ * These moves are consequences of an already-authorised action (ordering a
+ * test, taking payment, dispensing), so they use the transition graph directly
+ * rather than the role gate: the lab scientist entering a result is allowed to
+ * cause the visit to return to the doctor even though they may not manually
+ * move a queue card to `awaiting_doctor`.
+ */
+export async function advanceOnEvent(encounterId: string, event: WorkflowEvent): Promise<void> {
+  if (!encounterId) return;
+  const encounter = await db.encounters.get(encounterId);
+  if (!encounter || encounter.status !== 'active') return;
+
+  let stage = encounter.workflowStage;
+  for (const candidate of EVENT_STAGES[event] ?? []) {
+    if (stage === candidate) continue;
+    if (nextStages(stage).includes(candidate)) {
+      stage = candidate as EncounterRow['workflowStage'];
+    }
+  }
+  if (stage === encounter.workflowStage) return;
+
+  const now = new Date().toISOString();
+  await localWrite<EncounterRow>('encounters', {
+    ...encounter,
+    workflowStage: stage,
+    status: stage === 'closed' ? 'closed' : encounter.status,
+    closedAt: stage === 'closed' ? now : encounter.closedAt,
+  });
 }
 
 /** Starts a visit, which puts the patient in the queue. */
@@ -46,6 +127,10 @@ export async function startVisit(input: {
 }): Promise<EncounterRow> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot start a visit without a signed-in user.');
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!hasAnyRole(roles, ['front_desk', 'nurse', 'doctor', 'admin'])) {
+    throw new Error('Your role cannot start a visit.');
+  }
 
   // One open visit per patient. The server enforces this too; catching it here
   // means a double-click does not create a queue entry that the server then
@@ -161,10 +246,21 @@ export async function moveStage(encounterId: string, to: string): Promise<void> 
     );
   }
 
-  await localWrite<EncounterRow>('encounters', {
+  const roles = useSession.getState().user?.roles ?? [];
+  if (!canMoveStage(to, roles)) {
+    throw new Error(`Your role cannot move a visit to ${to.replaceAll('_', ' ')}.`);
+  }
+
+  const now = new Date().toISOString();
+  const updated: EncounterRow = {
     ...encounter,
     workflowStage: to as EncounterRow['workflowStage'],
     status: to === 'closed' ? 'closed' : encounter.status,
-    closedAt: to === 'closed' ? new Date().toISOString() : encounter.closedAt,
-  });
+    startedAt: to === 'in_consultation' ? now : encounter.startedAt,
+    closedAt: to === 'closed' ? now : encounter.closedAt,
+  };
+  await localWrite<EncounterRow>('encounters', updated);
+  if (to === 'in_consultation') {
+    await createConsultationCharge(updated);
+  }
 }

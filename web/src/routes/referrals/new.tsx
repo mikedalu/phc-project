@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/ui/form-field';
 import { issueReferral } from '@/features/referrals/api';
+import { advanceOnEvent } from '@/features/queue/write';
 import { useSession } from '@/features/auth/session';
 import { humanError } from '@/lib/errors';
 
@@ -33,7 +34,10 @@ function NewReferralPage() {
   const navigate = useNavigate();
   const user = useSession((s) => s.user);
 
-  const [encounter, setEncounter] = useState<{ patientId: string; visitNumber: string } | null>(null);
+  const [encounter, setEncounter] = useState<{
+    patientId: string;
+    visitNumber: string;
+  } | null>(null);
   const [toFacility, setToFacility] = useState('');
   const [reason, setReason] = useState('');
   const [diagnosis, setDiagnosis] = useState('');
@@ -86,6 +90,7 @@ function NewReferralPage() {
       });
       setToken(result.token);
       setIssuedNumber(result.referral.referralNumber);
+      await advanceOnEvent(encounterId, 'referred');
       toast.success(`Referral ${result.referral.referralNumber} issued.`);
     } catch (error) {
       toast.error(humanError(error, 'Could not issue the referral.'));
@@ -100,7 +105,10 @@ function NewReferralPage() {
     const url = `${window.location.origin}/r/${token}`;
     return (
       <div className="space-y-5">
-        <Link to="/queue" className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text">
+        <Link
+          to="/queue"
+          className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text"
+        >
           <ArrowLeft aria-hidden="true" className="size-3.5" />
           Queue
         </Link>
@@ -114,7 +122,11 @@ function NewReferralPage() {
         </header>
 
         <div className="flex flex-col items-center gap-4 rounded-md border border-border bg-surface p-4 sm:flex-row sm:items-start sm:p-6">
-          <canvas ref={canvasRef} className="rounded-sm bg-white p-2" aria-label="Referral QR code" />
+          <canvas
+            ref={canvasRef}
+            className="rounded-sm bg-white p-2"
+            aria-label="Referral QR code"
+          />
 
           <div className="space-y-2 text-sm">
             <p className="font-medium text-text">{toFacility}</p>
@@ -140,7 +152,10 @@ function NewReferralPage() {
 
   return (
     <div className="space-y-5">
-      <Link to="/queue" className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text">
+      <Link
+        to="/queue"
+        className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text"
+      >
         <ArrowLeft aria-hidden="true" className="size-3.5" />
         Queue
       </Link>
@@ -178,12 +193,20 @@ function NewReferralPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField label="Diagnosis summary">
             {(field) => (
-              <Input id={field.id} value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} />
+              <Input
+                id={field.id}
+                value={diagnosis}
+                onChange={(e) => setDiagnosis(e.target.value)}
+              />
             )}
           </FormField>
           <FormField label="Treatment given">
             {(field) => (
-              <Input id={field.id} value={treatment} onChange={(e) => setTreatment(e.target.value)} />
+              <Input
+                id={field.id}
+                value={treatment}
+                onChange={(e) => setTreatment(e.target.value)}
+              />
             )}
           </FormField>
         </div>
@@ -203,7 +226,10 @@ function NewReferralPage() {
           )}
         </FormField>
 
-        <Button onClick={() => void submit()} disabled={busy || !toFacility.trim() || !reason.trim()}>
+        <Button
+          onClick={() => void submit()}
+          disabled={busy || !toFacility.trim() || !reason.trim()}
+        >
           {busy ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : null}
           Issue referral
         </Button>

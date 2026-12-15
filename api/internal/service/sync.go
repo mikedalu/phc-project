@@ -155,6 +155,16 @@ func NewSync(pool *pgxpool.Pool, maxBatch int) *Sync {
 			sync:         s.sync,
 			now:          s.now,
 		},
+		"dispense_items": &appendOnlyApplier{
+			insert: &lwwApplier{
+				table:   "dispense_items",
+				columns: dispenseItemColumnsForSync,
+				sync:    s.sync,
+				now:     s.now,
+			},
+			sync: s.sync,
+			now:  s.now,
+		},
 
 		// ─── billing ───────────────────────────────────────────────
 		"tariffs": &lwwApplier{

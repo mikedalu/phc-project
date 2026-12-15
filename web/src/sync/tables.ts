@@ -30,8 +30,10 @@ export const SYNCED_TABLES = [
   'prescriptions',
   'prescription_items',
   'dispenses',
+  'dispense_items',
   'admissions',
   'ward_charges',
+  'tariffs',
 ] as const;
 
 export type SyncedTableName = (typeof SYNCED_TABLES)[number];
@@ -54,7 +56,9 @@ export function syncedTableHandles() {
     db.prescriptions,
     db.prescription_items,
     db.dispenses,
+    db.dispense_items,
     db.admissions,
     db.ward_charges,
+    db.tariffs,
   ];
 }

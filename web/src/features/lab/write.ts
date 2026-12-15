@@ -2,6 +2,7 @@ import { db } from '@/db';
 import { localWrite } from '@/db/write';
 import { newId, type LabOrderRow, type LabResultRow } from '@/db/types';
 import { useSession } from '@/features/auth/session';
+import { advanceOnEvent } from '@/features/queue/write';
 
 /**
  * The lab bench, client side.
@@ -82,15 +83,54 @@ export async function recordResult(input: {
     updatedBy: userID,
   });
 
-  // The first result closes the order; later parameters still land, because a
-  // full blood count has several and closing the door would make it impossible.
-  if (order.status === 'collected') {
-    await localWrite<LabOrderRow>('lab_orders', {
-      ...order,
-      status: 'resulted',
-      completedAt: now,
-    });
+  return row;
+}
+
+/**
+ * Marks a collected order as resulted after all its parameters are entered.
+ *
+ * Closing on the FIRST parameter made a full blood count impossible to finish:
+ * the card vanished into Reported before haemoglobin, WBC and platelets could
+ * be added. Completion is now an explicit lab action.
+ */
+export async function completeOrder(orderId: string): Promise<void> {
+  const userID = useSession.getState().user?.userId;
+  if (!userID) throw new Error('Cannot complete a result without a signed-in user.');
+
+  const order = await db.lab_orders.get(orderId);
+  if (!order) throw new Error('That order is not on this device.');
+  if (order.status === 'resulted') return;
+  if (order.status !== 'collected') {
+    throw new Error(`Only a collected specimen can be completed; this order is ${order.status}.`);
   }
 
-  return row;
+  const results = await db.lab_results.where('labOrderId').equals(order.id).count();
+  if (results === 0) {
+    throw new Error('Enter at least one result value before completing the test.');
+  }
+
+  await localWrite<LabOrderRow>('lab_orders', {
+    ...order,
+    status: 'resulted',
+    completedAt: new Date().toISOString(),
+  });
+  await advanceOnEvent(order.encounterId, 'lab_resulted');
+}
+
+/** Cancels an order before a result has been completed. */
+export async function cancelOrder(orderId: string): Promise<void> {
+  const userID = useSession.getState().user?.userId;
+  if (!userID) throw new Error('Cannot cancel an order without a signed-in user.');
+
+  const order = await db.lab_orders.get(orderId);
+  if (!order) throw new Error('That order is not on this device.');
+  if (order.status === 'resulted' || order.status === 'cancelled') {
+    throw new Error(`This order is already ${order.status}.`);
+  }
+
+  await localWrite<LabOrderRow>('lab_orders', {
+    ...order,
+    status: 'cancelled',
+    completedAt: new Date().toISOString(),
+  });
 }

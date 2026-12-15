@@ -79,8 +79,8 @@ var tableColumns = map[string]string{
 
 	"lab_orders": "id, patient_id, encounter_id, order_number, test_code, test_name, " +
 		"specimen_type, clinical_indication, priority, status, ordered_at, ordered_by, " +
-		"collected_at, collected_by, completed_at, revision, server_rev, sync_state, " +
-		"deleted_at, created_at, updated_at, created_by, updated_by",
+		"collected_at, collected_by, completed_at, invoice_id, charge_id, revision, " +
+		"server_rev, sync_state, deleted_at, created_at, updated_at, created_by, updated_by",
 
 	"diagnoses": "id, patient_id, encounter_id, diagnosis_type, icd10_code, description, " +
 		"clinical_notes, diagnosed_at, diagnosed_by, revision, server_rev, sync_state, " +
@@ -114,6 +114,10 @@ var tableColumns = map[string]string{
 		"created_by, updated_by",
 
 	"dispenses": "id, prescription_id, patient_id, dispensed_at, dispensed_by, notes, " +
+		"revision, server_rev, sync_state, deleted_at, created_at, updated_at, " +
+		"created_by, updated_by",
+
+	"dispense_items": "id, dispense_id, prescription_item_id, quantity, " +
 		"revision, server_rev, sync_state, deleted_at, created_at, updated_at, " +
 		"created_by, updated_by",
 
