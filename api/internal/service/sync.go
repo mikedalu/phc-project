@@ -131,6 +131,14 @@ func NewSync(pool *pgxpool.Pool, maxBatch int) *Sync {
 			now:  s.now,
 		},
 
+		"referrals": &lwwApplier{
+			table:      "referrals",
+			columns:    referralColumnsForSync,
+			insertOnly: referralInsertOnly,
+			sync:       s.sync,
+			now:        s.now,
+		},
+
 		"prescriptions": &lwwApplier{
 			table:      "prescriptions",
 			columns:    prescriptionColumnsForSync,

@@ -86,7 +86,7 @@ var tableColumns = map[string]string{
 		"clinical_notes, diagnosed_at, diagnosed_by, revision, server_rev, sync_state, " +
 		"deleted_at, created_at, updated_at, created_by, updated_by",
 
-	"vitals": "id, patient_id, encounter_id, recorded_at, bp_systolic, bp_diastolic, " +
+	"vitals": "id, patient_id, encounter_id, admission_id, recorded_at, bp_systolic, bp_diastolic, " +
 		"temperature_c, pulse_rate, respiratory_rate, height_cm, weight_kg, spo2, bmi, " +
 		"pain_score, notes, recorded_by, revision, server_rev, sync_state, deleted_at, " +
 		"created_at, updated_at, created_by, updated_by",
@@ -96,13 +96,20 @@ var tableColumns = map[string]string{
 	// adopts a cursor past every existing row, so the invoices never arrive at
 	// all. That exact gap hid the cashier's whole screen for a round.
 	"admissions": "id, patient_id, encounter_id, ward, bed_number, status, admitted_at, " +
-		"admitted_by, discharged_at, discharged_by, discharge_notes, invoice_id, " +
+		"admitted_by, discharged_at, discharged_by, discharge_notes, final_diagnosis, " +
+		"discharge_summary, discharge_prescription, invoice_id, " +
 		"revision, server_rev, sync_state, deleted_at, created_at, updated_at, " +
 		"created_by, updated_by",
 
 	"ward_charges": "id, admission_id, patient_id, charge_date, ward, unit_price_minor, " +
 		"amount_minor, invoice_id, charge_id, revision, server_rev, sync_state, deleted_at, " +
 		"created_at, updated_at, created_by, updated_by",
+
+	"referrals": "id, referral_number, patient_id, encounter_id, patient_name, " +
+		"patient_age_years, patient_sex, from_facility, to_facility, reason, " +
+		"diagnosis_summary, treatment_given, urgency, status, issued_at, expires_at, " +
+		"issued_by, revoked_at, revoked_by, revoke_reason, revision, server_rev, " +
+		"sync_state, deleted_at, created_at, updated_at, created_by, updated_by",
 
 	"prescriptions": "id, prescription_number, patient_id, encounter_id, prescription_type, " +
 		"status, prescribed_at, prescribed_by, invoice_id, notes, revision, server_rev, " +

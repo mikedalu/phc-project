@@ -1,5 +1,5 @@
 import { db } from '@/db';
-import { localWriteMany, type WriteItem } from '@/db/write';
+import { localWrite, localWriteMany, type WriteItem } from '@/db/write';
 import {
   newId,
   type AdmissionRow,
@@ -12,6 +12,7 @@ import { useSession } from '@/features/auth/session';
 import { nextStages } from '@/features/queue/write';
 import { formatMoney, invoiceBalance } from '@/features/billing/write';
 import { nextNumber } from '@/features/patients/number';
+import { resolveTariff } from '@/features/billing/tariffs';
 
 /**
  * The ward, client side.
@@ -39,6 +40,22 @@ export async function admitPatient(input: {
   if (!userID) throw new Error('Cannot admit without a signed-in user.');
   if (!input.ward.trim()) throw new Error('A ward is required.');
 
+  const wardName = input.ward.trim();
+  const bedName = input.bedNumber?.trim() || null;
+  if (bedName) {
+    const occupied = await db.admissions
+      .filter(
+        (a) =>
+          a.status === 'admitted' &&
+          a.ward.trim().toLowerCase() === wardName.toLowerCase() &&
+          (a.bedNumber ?? '').trim().toLowerCase() === bedName.toLowerCase(),
+      )
+      .first();
+    if (occupied) {
+      throw new Error(`Bed ${bedName} in ${wardName} is already occupied.`);
+    }
+  }
+
   const open = await db.admissions
     .where('patientId')
     .equals(input.patientId)
@@ -62,14 +79,17 @@ export async function admitPatient(input: {
     id: newId(),
     patientId: input.patientId,
     encounterId: input.encounterId,
-    ward: input.ward.trim(),
-    bedNumber: input.bedNumber?.trim() || null,
+    ward: wardName,
+    bedNumber: bedName,
     status: 'admitted',
     admittedAt: now,
     admittedBy: userID,
     dischargedAt: null,
     dischargedBy: null,
     dischargeNotes: null,
+    finalDiagnosis: null,
+    dischargeSummary: null,
+    dischargePrescription: null,
     invoiceId: null,
     revision: 1,
     serverRev: 0,
@@ -107,11 +127,17 @@ export async function admitPatient(input: {
 export async function chargeNight(input: {
   admissionId: string;
   night: string;
-  unitPriceMinor: number;
+  unitPriceMinor?: number;
 }): Promise<boolean> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot bill a bed-day without a signed-in user.');
-  if (input.unitPriceMinor <= 0) throw new Error('A bed-day needs a price.');
+
+  let unitPriceMinor = input.unitPriceMinor ?? 0;
+  if (unitPriceMinor <= 0) {
+    const tariff = await resolveTariff('WARD_DAY');
+    unitPriceMinor = tariff?.priceMinor ?? 300000;
+  }
+  if (unitPriceMinor <= 0) throw new Error('A bed-day needs a price.');
 
   const admission = await db.admissions.get(input.admissionId);
   if (!admission) throw new Error('That admission is not on this device.');
@@ -149,7 +175,7 @@ export async function chargeNight(input: {
       encounterId: admission.encounterId,
       invoiceType: 'ward',
       status: 'unpaid',
-      totalMinor: input.unitPriceMinor,
+      totalMinor: unitPriceMinor,
       issuedAt: now,
       issuedBy: userID,
       voidedAt: null,
@@ -172,7 +198,7 @@ export async function chargeNight(input: {
         table: 'invoices',
         row: {
           ...invoice,
-          totalMinor: invoice.totalMinor + input.unitPriceMinor,
+          totalMinor: invoice.totalMinor + unitPriceMinor,
           // A new night on a previously settled invoice reopens the bill; the
           // cashier must take the balance before the patient can be discharged.
           status: invoice.status === 'paid' ? 'unpaid' : invoice.status,
@@ -193,8 +219,8 @@ export async function chargeNight(input: {
     referenceId: null,
     referenceType: null,
     quantity: 1,
-    unitPriceMinor: input.unitPriceMinor,
-    amountMinor: input.unitPriceMinor,
+    unitPriceMinor: unitPriceMinor,
+    amountMinor: unitPriceMinor,
     status: 'active',
     postedAt: now,
     voidedAt: null,
@@ -215,8 +241,8 @@ export async function chargeNight(input: {
     patientId: admission.patientId,
     chargeDate: input.night,
     ward: admission.ward,
-    unitPriceMinor: input.unitPriceMinor,
-    amountMinor: input.unitPriceMinor,
+    unitPriceMinor: unitPriceMinor,
+    amountMinor: unitPriceMinor,
     invoiceId: invoice.id,
     chargeId: chargeID,
     revision: 1,
@@ -247,7 +273,95 @@ export async function chargeNight(input: {
   return true;
 }
 
-export async function dischargePatient(admissionId: string, notes: string): Promise<void> {
+export async function transferPatient(
+  admissionId: string,
+  ward: string,
+  bedNumber: string | null,
+): Promise<AdmissionRow> {
+  const userID = useSession.getState().user?.userId;
+  if (!userID) throw new Error('Cannot transfer a patient without a signed-in user.');
+  const admission = await db.admissions.get(admissionId);
+  if (!admission) throw new Error('That admission is not on this device.');
+  if (admission.status !== 'admitted') {
+    throw new Error(`This admission is ${admission.status}; it cannot be transferred.`);
+  }
+  const wardName = ward.trim();
+  const bedName = bedNumber?.trim() || null;
+  if (!wardName) throw new Error('A destination ward is required.');
+
+  if (bedName) {
+    const occupied = await db.admissions
+      .filter(
+        (other) =>
+          other.id !== admission.id &&
+          other.status === 'admitted' &&
+          other.ward.trim().toLowerCase() === wardName.toLowerCase() &&
+          (other.bedNumber ?? '').trim().toLowerCase() === bedName.toLowerCase(),
+      )
+      .first();
+    if (occupied) {
+      throw new Error(`Bed ${bedName} in ${wardName} is already occupied.`);
+    }
+  }
+
+  const updated: AdmissionRow = {
+    ...admission,
+    ward: wardName,
+    bedNumber: bedName,
+  };
+  await localWrite<AdmissionRow>('admissions', updated);
+  return updated;
+}
+
+/**
+ * Charges every unbilled night from the admission date up to and including
+ * `throughNight` (default: tonight). Returns how many new nights were added.
+ * Used at discharge so a patient cannot leave with forgotten nights unbilled.
+ */
+export async function accrueUnbilledNights(
+  admissionId: string,
+  throughNight = nightOf(new Date()),
+): Promise<number> {
+  const admission = await db.admissions.get(admissionId);
+  if (!admission) throw new Error('That admission is not on this device.');
+  if (admission.status !== 'admitted') return 0;
+
+  const tariff = await resolveTariff('WARD_DAY');
+  const price = tariff?.priceMinor ?? 300000;
+  if (price <= 0) return 0;
+
+  const start = nightOf(new Date(admission.admittedAt));
+  let cursor = start;
+  let billed = 0;
+
+  while (cursor <= throughNight) {
+    const added = await chargeNight({ admissionId, night: cursor, unitPriceMinor: price });
+    if (added) billed += 1;
+    if (cursor === throughNight) break;
+    const next = new Date(`${cursor}T00:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    cursor = next.toISOString().slice(0, 10);
+  }
+
+  return billed;
+}
+
+export interface DischargeDetails {
+  dischargeSummary?: string;
+  finalDiagnosis?: string;
+  dischargePrescription?: string;
+  notes?: string;
+}
+
+/**
+ * Discharges a patient: auto-accrues any unbilled bed-nights, enforces the
+ * balance when a ward invoice exists, records the discharge document and
+ * closes the encounter in one local transaction.
+ */
+export async function dischargePatient(
+  admissionId: string,
+  details: string | DischargeDetails,
+): Promise<{ nightsBilled: number }> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot discharge without a signed-in user.');
 
@@ -255,11 +369,23 @@ export async function dischargePatient(admissionId: string, notes: string): Prom
   if (!admission) throw new Error('That admission is not on this device.');
   if (admission.status !== 'admitted') throw new Error(`Already ${admission.status}.`);
 
+  const parsed: DischargeDetails =
+    typeof details === 'string' ? { dischargeSummary: details, notes: details } : details;
+  const dischargeSummary = parsed.dischargeSummary?.trim() || parsed.notes?.trim() || '';
+  const finalDiagnosis = parsed.finalDiagnosis?.trim() || '';
+  const dischargePrescription = parsed.dischargePrescription?.trim() || '';
+
+  if (!finalDiagnosis) throw new Error('A final diagnosis is required before discharge.');
+  if (!dischargeSummary) throw new Error('A discharge summary is required before discharge.');
+
+  const nightsBilled = await accrueUnbilledNights(admissionId, nightOf(new Date()));
+  const refreshed = (await db.admissions.get(admissionId)) ?? admission;
+
   // The server is the authority, but an offline workstation must apply the same
-  // rule. If the ward invoice is already on this device and has a balance, say so
-  // before writing anything; the server repeats the check on sync.
-  if (admission.invoiceId) {
-    const due = await invoiceBalance(admission.invoiceId);
+  // rule. If the ward invoice exists and has a balance, say so before writing
+  // anything; the server repeats the check on sync.
+  if (refreshed.invoiceId) {
+    const due = await invoiceBalance(refreshed.invoiceId);
     if (due > 0) {
       throw new Error(`Settle the outstanding balance of ${formatMoney(due)} before discharge.`);
     }
@@ -270,16 +396,19 @@ export async function dischargePatient(admissionId: string, notes: string): Prom
     {
       table: 'admissions',
       row: {
-        ...admission,
+        ...refreshed,
         status: 'discharged',
         dischargedAt: now,
         dischargedBy: userID,
-        dischargeNotes: notes || null,
+        dischargeNotes: dischargeSummary,
+        dischargeSummary,
+        finalDiagnosis,
+        dischargePrescription: dischargePrescription || null,
       } as AdmissionRow,
     },
   ];
 
-  const encounter = await db.encounters.get(admission.encounterId);
+  const encounter = await db.encounters.get(refreshed.encounterId);
   if (encounter && encounter.status === 'active') {
     writes.push({
       table: 'encounters',
@@ -293,4 +422,5 @@ export async function dischargePatient(admissionId: string, notes: string): Prom
   }
 
   await localWriteMany(writes);
+  return { nightsBilled };
 }

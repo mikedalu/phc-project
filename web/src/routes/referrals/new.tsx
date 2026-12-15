@@ -8,8 +8,8 @@ import { db } from '@/db';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/ui/form-field';
-import { issueReferral } from '@/features/referrals/api';
-import { advanceOnEvent } from '@/features/queue/write';
+import { ensureReferralToken, issueReferralLocal } from '@/features/referrals/write';
+import { useOnline } from '@/sync/status';
 import { useSession } from '@/features/auth/session';
 import { humanError } from '@/lib/errors';
 
@@ -44,8 +44,12 @@ function NewReferralPage() {
   const [treatment, setTreatment] = useState('');
   const [urgency, setUrgency] = useState<'routine' | 'urgent' | 'emergency'>('routine');
 
+  const online = useOnline();
   const [token, setToken] = useState<string | null>(null);
   const [issuedNumber, setIssuedNumber] = useState<string | null>(null);
+  const [referralId, setReferralId] = useState<string | null>(null);
+  const [tokenError, setTokenError] = useState<string | null>(null);
+  const [tokenBusy, setTokenBusy] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -55,6 +59,34 @@ function NewReferralPage() {
       if (e) setEncounter({ patientId: e.patientId, visitNumber: e.visitNumber });
     });
   }, [encounterId]);
+
+  // Once the local referral reaches the server, seal its QR token. This runs
+  // automatically when the connection comes back, so an offline referral
+  // resolves without the doctor retyping anything.
+  useEffect(() => {
+    if (!referralId || token || !online) return;
+    let cancelled = false;
+    setTokenBusy(true);
+    void ensureReferralToken(referralId)
+      .then((result) => {
+        if (cancelled) return;
+        setToken(result);
+        setTokenError(null);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setTokenError(
+            error instanceof Error ? error.message : 'Could not generate the QR code yet.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setTokenBusy(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [referralId, token, online]);
 
   useEffect(() => {
     if (!token || !canvasRef.current) return;
@@ -75,11 +107,25 @@ function NewReferralPage() {
     });
   }, [token]);
 
+  const requestTokenNow = async () => {
+    if (!referralId) return;
+    setTokenBusy(true);
+    setTokenError(null);
+    try {
+      const result = await ensureReferralToken(referralId);
+      setToken(result);
+    } catch (error) {
+      setTokenError(error instanceof Error ? error.message : 'Could not generate the QR code yet.');
+    } finally {
+      setTokenBusy(false);
+    }
+  };
+
   const submit = async () => {
     if (!encounter) return;
     setBusy(true);
     try {
-      const result = await issueReferral({
+      const referral = await issueReferralLocal({
         patientId: encounter.patientId,
         encounterId,
         toFacility,
@@ -88,10 +134,11 @@ function NewReferralPage() {
         treatmentGiven: treatment || undefined,
         urgency,
       });
-      setToken(result.token);
-      setIssuedNumber(result.referral.referralNumber);
-      await advanceOnEvent(encounterId, 'referred');
-      toast.success(`Referral ${result.referral.referralNumber} issued.`);
+      setReferralId(referral.id);
+      setIssuedNumber(referral.referralNumber);
+      setToken(null);
+      setTokenError(null);
+      toast.success(`Referral ${referral.referralNumber} issued.`);
     } catch (error) {
       toast.error(humanError(error, 'Could not issue the referral.'));
     } finally {
@@ -101,8 +148,8 @@ function NewReferralPage() {
 
   if (!user) return <p className="text-sm text-text">Sign in to issue a referral.</p>;
 
-  if (token) {
-    const url = `${window.location.origin}/r/${token}`;
+  if (issuedNumber) {
+    const url = token ? `${window.location.origin}/r/${token}` : null;
     return (
       <div className="space-y-5">
         <Link
@@ -117,16 +164,24 @@ function NewReferralPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-text">Referral issued</h1>
           <p className="mt-1 font-mono text-sm text-text-muted">{issuedNumber}</p>
           <p className="mt-1 text-sm text-text-muted">
-            Valid for 48 hours. The receiving facility scans this code — no account needed.
+            {token
+              ? 'Valid for 48 hours. The receiving facility scans this code — no account needed.'
+              : 'Saved on this device. The QR code is generated as soon as this referral syncs.'}
           </p>
         </header>
 
         <div className="flex flex-col items-center gap-4 rounded-md border border-border bg-surface p-4 sm:flex-row sm:items-start sm:p-6">
-          <canvas
-            ref={canvasRef}
-            className="rounded-sm bg-white p-2"
-            aria-label="Referral QR code"
-          />
+          {token ? (
+            <canvas
+              ref={canvasRef}
+              className="rounded-sm bg-white p-2"
+              aria-label="Referral QR code"
+            />
+          ) : (
+            <div className="flex size-48 shrink-0 items-center justify-center rounded-sm border border-dashed border-border-strong bg-surface-sunken p-4 text-center text-xs text-text-muted">
+              {online ? 'Preparing QR code…' : 'Offline — QR pending'}
+            </div>
+          )}
 
           <div className="space-y-2 text-sm">
             <p className="font-medium text-text">{toFacility}</p>
@@ -134,12 +189,31 @@ function NewReferralPage() {
             <p className="text-text-subtle">
               Urgency: <span className="font-medium text-text">{urgency}</span>
             </p>
-            <p className="break-all font-mono text-xs text-text-muted">{url}</p>
-            <div className="flex gap-2 pt-2">
-              <Button size="sm" onClick={() => window.print()}>
-                <Printer aria-hidden="true" className="size-3.5" />
-                Print
-              </Button>
+            {url ? <p className="break-all font-mono text-xs text-text-muted">{url}</p> : null}
+            {tokenError && !token ? (
+              <p className="rounded-sm bg-warning-soft px-2 py-1 text-xs text-warning-fg">
+                {tokenError}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap gap-2 pt-2">
+              {token ? (
+                <Button size="sm" onClick={() => window.print()}>
+                  <Printer aria-hidden="true" className="size-3.5" />
+                  Print
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void requestTokenNow()}
+                  disabled={tokenBusy || !online}
+                >
+                  {tokenBusy ? (
+                    <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                  ) : null}
+                  {online ? 'Retry QR' : 'Waiting for connection'}
+                </Button>
+              )}
               <Button size="sm" variant="secondary" onClick={() => void navigate({ to: '/queue' })}>
                 Done
               </Button>

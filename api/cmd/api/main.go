@@ -427,6 +427,14 @@ func buildRouter(
 	{
 		referrals.POST("", referralHandler.Create)
 	}
+	// QR token reissue for an already-stored referral (offline-issued referrals
+	// need their QR after the row syncs). Separate path avoids a wildcard clash
+	// with the public /referrals/:token read route.
+	v1.GET("/referral-qr/:id",
+		middleware.RequireAuth(issuer),
+		middleware.RequireRole(domain.RoleDoctor, domain.RoleNurse, domain.RoleAdmin),
+		referralHandler.Token,
+	)
 
 	// ─── ward ──────────────────────────────────────────────────────
 	ward := v1.Group("/admissions")
@@ -524,9 +532,10 @@ func buildRouter(
 		// network. It is configuration, not a secret.
 		var facilityCount int
 		var facilityCode string
+		var facilityName string
 		err := pool.QueryRow(ctx,
-			`SELECT count(*), COALESCE(max(code), '') FROM facilities WHERE deleted_at IS NULL`,
-		).Scan(&facilityCount, &facilityCode)
+			`SELECT count(*), COALESCE(max(code), ''), COALESCE(max(name), '') FROM facilities WHERE deleted_at IS NULL`,
+		).Scan(&facilityCount, &facilityCode, &facilityName)
 		if err != nil {
 			log.Error().Err(err).
 				Str("request_id", httpx.GetRequestID(c)).
@@ -545,6 +554,7 @@ func buildRouter(
 			"serverVersion":           buildVersion,
 			"facilityCount":           facilityCount,
 			"facilityCode":            facilityCode,
+			"facilityName":            facilityName,
 		})
 	})
 

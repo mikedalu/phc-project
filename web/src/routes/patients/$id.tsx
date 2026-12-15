@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowLeft } from 'lucide-react';
@@ -17,6 +17,13 @@ import {
 import { toast } from 'sonner';
 import { useLiveQuery as useVitalsQuery } from 'dexie-react-hooks';
 import { humanError } from '@/lib/errors';
+import QRCode from 'qrcode';
+import {
+  ensureReferralToken,
+  referralDisplayStatus,
+  revokeReferralLocal,
+} from '@/features/referrals/write';
+import type { ReferralRow } from '@/db/types';
 
 /**
  * Patient profile.
@@ -206,6 +213,8 @@ function PatientProfilePage() {
       <VitalsTrend patientId={patient.id} />
       <LabHistory patientId={patient.id} />
       <MedicationHistory patientId={patient.id} />
+      <AdmissionHistory patientId={patient.id} />
+      <ReferralHistory patientId={patient.id} />
     </div>
   );
 }
@@ -456,5 +465,303 @@ function MedicationHistory({ patientId }: { patientId: string }) {
         </ul>
       )}
     </section>
+  );
+}
+
+/** Admissions, ward stays and discharge summaries for this patient. */
+function AdmissionHistory({ patientId }: { patientId: string }) {
+  const admissions = useVitalsQuery(
+    async () =>
+      (await db.admissions.where('patientId').equals(patientId).toArray()).sort((a, b) =>
+        b.admittedAt.localeCompare(a.admittedAt),
+      ),
+    [patientId],
+    [],
+  );
+  const wardCharges = useVitalsQuery(() => db.ward_charges.toArray(), [], []);
+  const vitals = useVitalsQuery(
+    () => db.vitals.where('patientId').equals(patientId).toArray(),
+    [patientId],
+    [],
+  );
+
+  return (
+    <section className="rounded-md border border-border bg-surface">
+      <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-4 py-2">
+        <h2 className="text-sm font-medium text-text">Admissions</h2>
+        <span className="text-xs text-text-muted">
+          {admissions.length} admission{admissions.length === 1 ? '' : 's'}
+        </span>
+      </div>
+      {admissions.length === 0 ? (
+        <p className="px-4 py-8 text-center text-sm text-text-muted">Never admitted.</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {admissions.slice(0, 8).map((admission) => {
+            const nights = wardCharges.filter((charge) => charge.admissionId === admission.id);
+            const observationCount = vitals.filter((v) => v.admissionId === admission.id).length;
+            return (
+              <li key={admission.id} className="space-y-1 px-4 py-2.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-sm text-text">
+                    {admission.ward}
+                    {admission.bedNumber ? ` · bed ${admission.bedNumber}` : ''}
+                  </p>
+                  <span className="rounded-xs bg-surface-sunken px-1.5 py-0.5 text-xs text-text-muted">
+                    {admission.status}
+                  </span>
+                </div>
+                <p className="text-xs text-text-muted">
+                  Admitted {new Date(admission.admittedAt).toLocaleString()}
+                  {admission.dischargedAt
+                    ? ` · discharged ${new Date(admission.dischargedAt).toLocaleString()}`
+                    : ''}
+                  {' · '}
+                  {nights.length} night{nights.length === 1 ? '' : 's'} billed
+                  {observationCount > 0
+                    ? ` · ${observationCount} ward observation${observationCount === 1 ? '' : 's'}`
+                    : ''}
+                </p>
+                {admission.finalDiagnosis ? (
+                  <p className="text-xs text-text-subtle">
+                    Final diagnosis: {admission.finalDiagnosis}
+                  </p>
+                ) : null}
+                {admission.dischargeSummary ? (
+                  <p className="text-xs text-text-subtle">
+                    Discharge summary: {admission.dischargeSummary}
+                  </p>
+                ) : null}
+                {admission.dischargePrescription ? (
+                  <p className="text-xs text-text-subtle">
+                    Discharge prescription: {admission.dischargePrescription}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Referrals issued for this patient, with QR reprint and revocation. */
+function ReferralHistory({ patientId }: { patientId: string }) {
+  const roles = useSession((s) => s.user?.roles ?? []);
+  const canManage = hasAnyRole(roles, ['doctor', 'nurse', 'admin']);
+  const referrals = useVitalsQuery(
+    async () =>
+      (await db.referrals.where('patientId').equals(patientId).toArray()).sort((a, b) =>
+        b.issuedAt.localeCompare(a.issuedAt),
+      ),
+    [patientId],
+    [],
+  );
+  const [tokenFor, setTokenFor] = useState<{ referralId: string; token: string } | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [revokeId, setRevokeId] = useState<string | null>(null);
+  const [revokeReason, setRevokeReason] = useState('');
+
+  const showQr = async (referral: ReferralRow) => {
+    setBusyId(referral.id);
+    try {
+      const token = await ensureReferralToken(referral.id);
+      setTokenFor({ referralId: referral.id, token });
+    } catch (error) {
+      toast.error(humanError(error, 'Could not generate the referral QR code.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const printQr = async (referral: ReferralRow, token: string) => {
+    const url = `${window.location.origin}/r/${token}`;
+    const dataUrl = await QRCode.toDataURL(url, {
+      width: 280,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+    });
+    const popup = window.open('', '_blank', 'width=480,height=680');
+    if (!popup) return;
+    const escape = (value: string) =>
+      value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    popup.document
+      .write(`<!doctype html><html><head><title>${escape(referral.referralNumber)}</title>
+      <style>body{font-family:system-ui,sans-serif;padding:20px;color:#111827;font-size:13px}
+      h1{font-size:17px;margin:0 0 4px}.muted{color:#6b7280}img{display:block;margin:12px auto;width:280px;height:280px}
+      .row{display:flex;justify-content:space-between;gap:12px;margin:4px 0}
+      .url{word-break:break-all;font-family:monospace;font-size:11px}</style></head><body>
+      <h1>${escape(referral.fromFacility)}</h1><div class="muted">Referral note</div>
+      <img src="${dataUrl}" alt="Referral QR code" />
+      <div class="row"><span>Referral</span><span>${escape(referral.referralNumber)}</span></div>
+      <div class="row"><span>Patient</span><span>${escape(referral.patientName)}</span></div>
+      <div class="row"><span>Refer to</span><span>${escape(referral.toFacility)}</span></div>
+      <div class="row"><span>Reason</span><span>${escape(referral.reason)}</span></div>
+      <div class="row"><span>Urgency</span><span>${escape(referral.urgency)}</span></div>
+      <p class="url">${escape(url)}</p>
+      <script>window.addEventListener('load',()=>{window.focus();window.print();});</script>
+      </body></html>`);
+    popup.document.close();
+  };
+
+  const revoke = async (referralId: string) => {
+    setBusyId(referralId);
+    try {
+      await revokeReferralLocal(referralId, revokeReason);
+      toast.success('Referral revoked.');
+      setRevokeId(null);
+      setRevokeReason('');
+      if (tokenFor?.referralId === referralId) setTokenFor(null);
+    } catch (error) {
+      toast.error(humanError(error, 'Could not revoke the referral.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <section className="rounded-md border border-border bg-surface">
+      <div className="flex items-center justify-between border-b border-border bg-surface-sunken px-4 py-2">
+        <h2 className="text-sm font-medium text-text">Referrals</h2>
+        <span className="text-xs text-text-muted">
+          {referrals.length} referral{referrals.length === 1 ? '' : 's'}
+        </span>
+      </div>
+      {referrals.length === 0 ? (
+        <p className="px-4 py-8 text-center text-sm text-text-muted">No referrals issued.</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {referrals.map((referral) => {
+            const displayStatus = referralDisplayStatus(referral);
+            const selected = tokenFor?.referralId === referral.id ? tokenFor : null;
+            return (
+              <li key={referral.id} className="space-y-2 px-4 py-2.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <p className="text-sm text-text">
+                      {referral.toFacility || '—'}{' '}
+                      <span className="text-xs text-text-muted">· {referral.urgency}</span>
+                    </p>
+                    <p className="font-mono text-xs text-text-muted">
+                      {referral.referralNumber} · issued{' '}
+                      {new Date(referral.issuedAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <span
+                    className={
+                      displayStatus === 'revoked' || displayStatus === 'expired'
+                        ? 'rounded-xs bg-danger-soft px-1.5 py-0.5 text-xs text-danger-fg'
+                        : displayStatus === 'viewed'
+                          ? 'rounded-xs bg-success-soft px-1.5 py-0.5 text-xs text-success-fg'
+                          : 'rounded-xs bg-surface-sunken px-1.5 py-0.5 text-xs text-text-muted'
+                    }
+                  >
+                    {displayStatus}
+                  </span>
+                </div>
+                <p className="text-xs text-text-subtle">Reason: {referral.reason}</p>
+                {referral.diagnosisSummary ? (
+                  <p className="text-xs text-text-subtle">Diagnosis: {referral.diagnosisSummary}</p>
+                ) : null}
+                {referral.treatmentGiven ? (
+                  <p className="text-xs text-text-subtle">Treatment: {referral.treatmentGiven}</p>
+                ) : null}
+                {displayStatus === 'revoked' ? (
+                  <p className="text-xs text-danger-fg">
+                    Revoked{' '}
+                    {referral.revokedAt ? new Date(referral.revokedAt).toLocaleString() : ''}
+                    {referral.revokeReason ? ` — ${referral.revokeReason}` : ''}
+                  </p>
+                ) : null}
+
+                {selected ? (
+                  <div className="flex flex-col items-start gap-2 rounded-sm bg-surface-sunken p-3 sm:flex-row">
+                    <ReferralQrCanvas token={selected.token} />
+                    <div className="min-w-0 space-y-1 text-xs">
+                      <p className="break-all font-mono text-text-muted">
+                        {window.location.origin}/r/{selected.token}
+                      </p>
+                      {canManage && displayStatus !== 'revoked' ? (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void printQr(referral, selected.token)}
+                        >
+                          Print QR
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+
+                {canManage ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {displayStatus !== 'revoked' && displayStatus !== 'expired' ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => void showQr(referral)}
+                        disabled={busyId === referral.id}
+                      >
+                        {selected ? 'Reprint QR' : 'Show QR'}
+                      </Button>
+                    ) : null}
+                    {displayStatus !== 'revoked' ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setRevokeId(revokeId === referral.id ? null : referral.id)}
+                      >
+                        Revoke
+                      </Button>
+                    ) : null}
+                    {revokeId === referral.id ? (
+                      <div className="flex flex-wrap items-end gap-2">
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs text-text-muted">Revocation reason</span>
+                          <input
+                            value={revokeReason}
+                            onChange={(event) => setRevokeReason(event.target.value)}
+                            className="h-8 w-48 rounded-sm border border-border-strong bg-surface px-2 text-sm text-text"
+                            placeholder="Why is this referral cancelled?"
+                          />
+                        </label>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={busyId === referral.id || !revokeReason.trim()}
+                          onClick={() => void revoke(referral.id)}
+                        >
+                          Confirm revoke
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setRevokeId(null)}>
+                          Keep
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ReferralQrCanvas({ token }: { token: string }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    if (!canvasRef.current) return;
+    void QRCode.toCanvas(canvasRef.current, `${window.location.origin}/r/${token}`, {
+      width: 160,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+    });
+  }, [token]);
+  return (
+    <canvas ref={canvasRef} className="rounded-sm bg-white p-1" aria-label="Referral QR code" />
   );
 }

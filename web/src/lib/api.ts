@@ -116,8 +116,7 @@ export function apiPath(path: string): string {
  * bug an offline-first app can have.
  */
 export type RefreshOutcome =
-  | { token: string; reason?: undefined }
-  | { token: null; reason: 'offline' | 'dead' };
+  { token: string; reason?: undefined } | { token: null; reason: 'offline' | 'dead' };
 
 export interface AuthBridge {
   /** The in-memory access token, or null when signed out. */
@@ -177,7 +176,8 @@ export interface ApiFetchOptions extends Omit<RequestInit, 'body'> {
   basePath?: string;
 }
 
-type Outcome<T> = { result: ApiResult<T>; error?: undefined } | { result?: undefined; error: ApiError };
+type Outcome<T> =
+  { result: ApiResult<T>; error?: undefined } | { result?: undefined; error: ApiError };
 
 /** Performs exactly one HTTP exchange. No retries, no token logic. */
 async function send<T>(
@@ -382,6 +382,8 @@ export interface MetaResponse {
   facilityCount: number;
   /** Prefixes every document number, e.g. DEMO in DEMO/PAT/2026/… */
   facilityCode: string;
+  /** Facility display name used on referrals/printouts; cached for offline use. */
+  facilityName: string;
 }
 
 export function fetchMeta(): Promise<ApiResult<MetaResponse>> {

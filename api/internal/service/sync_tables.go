@@ -611,6 +611,7 @@ var encounterColumnsForSync = []columnSpec{
 var vitalsColumnsForSync = []columnSpec{
 	{Field: "patientId", SQL: "patient_id", Kind: kindUUID, Required: true},
 	{Field: "encounterId", SQL: "encounter_id", Kind: kindUUID},
+	{Field: "admissionId", SQL: "admission_id", Kind: kindUUID},
 	{Field: "recordedAt", SQL: "recorded_at", Kind: kindTimestamp},
 	{Field: "bpSystolic", SQL: "bp_systolic", Kind: kindInt},
 	{Field: "bpDiastolic", SQL: "bp_diastolic", Kind: kindInt},
@@ -820,6 +821,9 @@ var admissionColumnsForSync = []columnSpec{
 	{Field: "dischargedAt", SQL: "discharged_at", Kind: kindTimestamp},
 	{Field: "dischargedBy", SQL: "discharged_by", Kind: kindUUID},
 	{Field: "dischargeNotes", SQL: "discharge_notes", Kind: kindText},
+	{Field: "finalDiagnosis", SQL: "final_diagnosis", Kind: kindText},
+	{Field: "dischargeSummary", SQL: "discharge_summary", Kind: kindText},
+	{Field: "dischargePrescription", SQL: "discharge_prescription", Kind: kindText},
 	{Field: "invoiceId", SQL: "invoice_id", Kind: kindUUID},
 }
 
@@ -832,6 +836,31 @@ var wardChargeColumnsForSync = []columnSpec{
 	{Field: "amountMinor", SQL: "amount_minor", Kind: kindInt64},
 	{Field: "invoiceId", SQL: "invoice_id", Kind: kindUUID},
 	{Field: "chargeId", SQL: "charge_id", Kind: kindUUID},
+}
+
+var referralInsertOnly = []columnSpec{
+	{Field: "referralNumber", SQL: "referral_number", Kind: kindText, Required: true},
+}
+
+var referralColumnsForSync = []columnSpec{
+	{Field: "patientId", SQL: "patient_id", Kind: kindUUID, Required: true},
+	{Field: "encounterId", SQL: "encounter_id", Kind: kindUUID, Required: true},
+	{Field: "patientName", SQL: "patient_name", Kind: kindText, Required: true},
+	{Field: "patientAgeYears", SQL: "patient_age_years", Kind: kindInt},
+	{Field: "patientSex", SQL: "patient_sex", Kind: kindText},
+	{Field: "fromFacility", SQL: "from_facility", Kind: kindText, Required: true},
+	{Field: "toFacility", SQL: "to_facility", Kind: kindText, Required: true},
+	{Field: "reason", SQL: "reason", Kind: kindText, Required: true},
+	{Field: "diagnosisSummary", SQL: "diagnosis_summary", Kind: kindText},
+	{Field: "treatmentGiven", SQL: "treatment_given", Kind: kindText},
+	{Field: "urgency", SQL: "urgency", Kind: kindText},
+	{Field: "status", SQL: "status", Kind: kindText},
+	{Field: "issuedAt", SQL: "issued_at", Kind: kindTimestamp, Required: true},
+	{Field: "expiresAt", SQL: "expires_at", Kind: kindTimestamp, Required: true},
+	{Field: "issuedBy", SQL: "issued_by", Kind: kindUUID, Required: true},
+	{Field: "revokedAt", SQL: "revoked_at", Kind: kindTimestamp},
+	{Field: "revokedBy", SQL: "revoked_by", Kind: kindUUID},
+	{Field: "revokeReason", SQL: "revoke_reason", Kind: kindText},
 }
 
 var householdColumnsForSync = []columnSpec{

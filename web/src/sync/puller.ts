@@ -10,6 +10,7 @@ import type {
   PaymentRow,
   PrescriptionItemRow,
   PrescriptionRow,
+  ReferralRow,
   EncounterRow,
   HouseholdRow,
   LabOrderRow,
@@ -184,6 +185,10 @@ const ADAPTERS: Record<
     table: db.dispense_items as unknown as RowStore,
     adapt: toDispenseItemRow,
   },
+  referrals: {
+    table: db.referrals as unknown as RowStore,
+    adapt: toReferralRow,
+  },
   admissions: {
     table: db.admissions as unknown as RowStore,
     adapt: toAdmissionRow,
@@ -290,6 +295,10 @@ export function toDispenseRow(raw: Record<string, unknown>): DispenseRow {
 
 export function toDispenseItemRow(raw: Record<string, unknown>): DispenseItemRow {
   return toSynced<DispenseItemRow>(raw);
+}
+
+export function toReferralRow(raw: Record<string, unknown>): ReferralRow {
+  return toSynced<ReferralRow>(raw);
 }
 
 export function toAdmissionRow(raw: Record<string, unknown>): AdmissionRow {

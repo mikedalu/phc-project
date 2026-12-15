@@ -32,14 +32,11 @@ export async function nextFamilyNumber(): Promise<string> {
 }
 
 export async function nextNumber(
-  type: 'PAT' | 'FAM' | 'VIS' | 'LAB' | 'RCP' | 'INV' | 'RX',
+  type: 'PAT' | 'FAM' | 'VIS' | 'LAB' | 'RCP' | 'INV' | 'RX' | 'REF',
 ): Promise<string> {
   const year = new Date().getFullYear();
 
-  const [codeEntry, deviceId] = await Promise.all([
-    db.syncMeta.get('facilityCode'),
-    getDeviceId(),
-  ]);
+  const [codeEntry, deviceId] = await Promise.all([db.syncMeta.get('facilityCode'), getDeviceId()]);
 
   const code = typeof codeEntry?.value === 'string' && codeEntry.value ? codeEntry.value : 'PHC';
   const deviceShort = shortDevice(deviceId);

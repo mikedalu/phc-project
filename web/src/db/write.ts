@@ -38,6 +38,7 @@ export type SyncableTable =
   | 'prescription_items'
   | 'dispenses'
   | 'dispense_items'
+  | 'referrals'
   | 'admissions'
   | 'ward_charges';
 

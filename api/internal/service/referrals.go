@@ -141,6 +141,8 @@ func (s *Referrals) CreateReferral(ctx context.Context, in CreateReferralInput) 
 	name := patient.FirstName + " " + patient.Surname
 	sex := string(patient.Gender)
 
+	facilityName := s.facilityName(ctx)
+
 	referral := &domain.Referral{
 		ID:               uuid.New(),
 		ReferralNumber:   number,
@@ -149,7 +151,7 @@ func (s *Referrals) CreateReferral(ctx context.Context, in CreateReferralInput) 
 		PatientName:      name,
 		PatientAgeYears:  patient.AgeYears,
 		PatientSex:       &sex,
-		FromFacility:     "Demo Primary Health Centre",
+		FromFacility:     facilityName,
 		ToFacility:       to,
 		Reason:           reason,
 		DiagnosisSummary: optionalString(&in.DiagnosisSummary, 500),
@@ -217,8 +219,68 @@ func (s *Referrals) ReadReferral(ctx context.Context, token string) (*ReferralTo
 	if err == nil && referral.Status == "revoked" {
 		return nil, domain.Public(domain.ErrValidation, "This referral was cancelled by the issuing clinic.")
 	}
+	if err == nil && referral.Status == "issued" {
+		// First read by the receiving facility. Best effort: a failure to record
+		// the view must not stop a clinician from reading the note.
+		_ = s.repo.MarkViewed(ctx, s.pool, referral.ID)
+	}
 
 	return &payload, nil
+}
+
+// IssueToken re-seals the stored referral note for an authenticated issuer, so
+// an offline-created referral can show/reprint its QR once it reaches the server.
+func (s *Referrals) IssueToken(ctx context.Context, actorID, referralID uuid.UUID) (string, error) {
+	actor, err := s.users.FindByID(ctx, s.pool, actorID)
+	if err != nil {
+		return "", err
+	}
+	if !actor.IsActive {
+		return "", domain.Public(domain.ErrForbidden, "This account is disabled.")
+	}
+	if !domain.HasAnyRole(actor.Roles, domain.RoleDoctor, domain.RoleNurse, domain.RoleAdmin) {
+		return "", domain.Public(domain.ErrForbidden, "Your role cannot issue a referral.")
+	}
+	if len(s.key) < 16 {
+		return "", domain.Public(domain.ErrValidation, "Referral encryption is not configured on this server.")
+	}
+	referral, err := s.repo.FindByID(ctx, s.pool, referralID)
+	if err != nil {
+		return "", err
+	}
+	if referral.Status == "revoked" {
+		return "", domain.Public(domain.ErrValidation, "This referral was cancelled by the issuing clinic.")
+	}
+	if s.now().After(referral.ExpiresAt) {
+		return "", domain.Public(domain.ErrValidation, "This referral has expired.")
+	}
+
+	payload := ReferralTokenPayload{
+		Version:          1,
+		ReferralNumber:   referral.ReferralNumber,
+		PatientName:      referral.PatientName,
+		PatientAgeYears:  referral.PatientAgeYears,
+		PatientSex:       referral.PatientSex,
+		FromFacility:     referral.FromFacility,
+		ToFacility:       referral.ToFacility,
+		Reason:           referral.Reason,
+		DiagnosisSummary: referral.DiagnosisSummary,
+		TreatmentGiven:   referral.TreatmentGiven,
+		Urgency:          referral.Urgency,
+		IssuedAt:         referral.IssuedAt.UTC().Format(time.RFC3339),
+		ExpiresAt:        referral.ExpiresAt.UTC().Format(time.RFC3339),
+	}
+	return s.seal(payload)
+}
+
+func (s *Referrals) facilityName(ctx context.Context) string {
+	var name string
+	if err := s.pool.QueryRow(ctx,
+		`SELECT name FROM facilities WHERE deleted_at IS NULL LIMIT 1`,
+	).Scan(&name); err == nil && strings.TrimSpace(name) != "" {
+		return name
+	}
+	return "Health Facility"
 }
 
 // ─── crypto ────────────────────────────────────────────────────────

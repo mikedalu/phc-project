@@ -269,6 +269,36 @@ export interface DispenseItemRow extends BaseRow {
   quantity: number;
 }
 
+/** A referral note issued by this facility. Synced; the QR token is not stored on server. */
+export interface ReferralRow extends BaseRow {
+  referralNumber: string;
+  patientId: string;
+  encounterId: string;
+  patientName: string;
+  patientAgeYears: number | null;
+  patientSex: string | null;
+  fromFacility: string;
+  toFacility: string;
+  reason: string;
+  diagnosisSummary: string | null;
+  treatmentGiven: string | null;
+  urgency: 'routine' | 'urgent' | 'emergency';
+  status: 'issued' | 'viewed' | 'revoked' | 'expired';
+  issuedAt: string;
+  expiresAt: string;
+  issuedBy: string;
+  revokedAt: string | null;
+  revokedBy: string | null;
+  revokeReason: string | null;
+}
+
+/** Local-only cache of generated QR tokens; never synced. */
+export interface ReferralTokenRow {
+  id: string;
+  token: string;
+  fetchedAt: string;
+}
+
 /** One stay in the ward. */
 export interface AdmissionRow extends BaseRow {
   patientId: string;
@@ -281,6 +311,9 @@ export interface AdmissionRow extends BaseRow {
   dischargedAt: string | null;
   dischargedBy: string | null;
   dischargeNotes: string | null;
+  finalDiagnosis?: string | null;
+  dischargeSummary?: string | null;
+  dischargePrescription?: string | null;
   invoiceId: string | null;
 }
 
@@ -371,7 +404,9 @@ export type SyncMetaKey =
   /** Set when the server says our cursor is older than its retention window. */
   | 'fullResyncRequired'
   /** Facility code from /meta, cached so offline numbering works. */
-  | 'facilityCode';
+  | 'facilityCode'
+  | 'facilityName'
+  | 'referralTtlHours';
 
 export interface SyncMeta {
   key: SyncMetaKey;

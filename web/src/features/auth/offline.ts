@@ -57,6 +57,12 @@ export async function primeOfflinePolicy(): Promise<void> {
     if (data.facilityCode) {
       await db.syncMeta.put({ key: 'facilityCode', value: data.facilityCode });
     }
+    if (data.facilityName) {
+      await db.syncMeta.put({ key: 'facilityName', value: data.facilityName });
+    }
+    if (data.referralTtlHours) {
+      await db.syncMeta.put({ key: 'referralTtlHours', value: data.referralTtlHours });
+    }
   } catch {
     // Offline or a slow cold start. The cached value stands.
   }

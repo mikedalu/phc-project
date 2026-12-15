@@ -86,3 +86,24 @@ func (h *Referrals) Read(c *gin.Context) {
 	}
 	httpx.OK(c, payload)
 }
+
+// Token handles GET /api/v1/referral-qr/:id — regenerate the QR token for a
+// stored referral (e.g. an offline-issued one once sync has delivered it).
+func (h *Referrals) Token(c *gin.Context) {
+	actor, ok := middleware.ActorFrom(c)
+	if !ok {
+		httpx.Unauthorized(c, "UNAUTHENTICATED", "Authentication required.")
+		return
+	}
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		httpx.BadRequest(c, "VALIDATION_FAILED", "id must be a UUID.", nil)
+		return
+	}
+	token, err := h.svc.IssueToken(c.Request.Context(), actor.UserID, id)
+	if err != nil {
+		httpx.Error(c, err)
+		return
+	}
+	httpx.OK(c, gin.H{"token": token})
+}

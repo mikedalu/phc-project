@@ -12,6 +12,8 @@ import type {
   PaymentRow,
   PrescriptionItemRow,
   PrescriptionRow,
+  ReferralRow,
+  ReferralTokenRow,
   HouseholdRow,
   LabOrderRow,
   LabResultRow,
@@ -68,6 +70,7 @@ export const db = new Dexie('phc_records') as Dexie & {
   prescription_items: EntityTable<PrescriptionItemRow, 'id'>;
   dispenses: EntityTable<DispenseRow, 'id'>;
   dispense_items: EntityTable<DispenseItemRow, 'id'>;
+  referrals: EntityTable<ReferralRow, 'id'>;
   admissions: EntityTable<AdmissionRow, 'id'>;
   ward_charges: EntityTable<WardChargeRow, 'id'>;
   tariffs: EntityTable<TariffRow, 'id'>;
@@ -81,6 +84,7 @@ export const db = new Dexie('phc_records') as Dexie & {
   session: EntityTable<SessionRow, 'key'>;
   localCredentials: EntityTable<OfflineCredentialRow, 'id'>;
   sync_probe: EntityTable<SyncProbeRow, 'id'>;
+  referral_tokens: EntityTable<ReferralTokenRow, 'id'>;
 };
 
 db.version(1).stores({
@@ -216,6 +220,15 @@ db.version(13).stores({
 /** v14 — per-item dispense quantities (partial dispensing). */
 db.version(14).stores({
   dispense_items: 'id, dispenseId, prescriptionItemId, serverRev, syncState',
+});
+
+/** v15/v16 — referrals replicate locally so they can be issued offline. */
+db.version(15).stores({
+  referrals: 'id, patientId, encounterId, status, issuedAt, serverRev, syncState',
+});
+
+db.version(16).stores({
+  referral_tokens: 'id',
 });
 
 db.version(11).stores({

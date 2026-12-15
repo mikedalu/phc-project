@@ -178,6 +178,7 @@ export async function startVisit(input: {
 export async function recordVitals(input: {
   patientId: string;
   encounterId: string | null;
+  admissionId?: string | null;
   bpSystolic: number | null;
   bpDiastolic: number | null;
   temperatureC: number | null;
@@ -186,6 +187,8 @@ export async function recordVitals(input: {
   heightCm: number | null;
   weightKg: number | null;
   spo2: number | null;
+  painScore?: number | null;
+  notes?: string | null;
 }): Promise<VitalsRow> {
   const userID = useSession.getState().user?.userId;
   if (!userID) throw new Error('Cannot record vitals without a signed-in user.');
@@ -201,7 +204,7 @@ export async function recordVitals(input: {
     id: newId(),
     patientId: input.patientId,
     encounterId: input.encounterId,
-    admissionId: null,
+    admissionId: input.admissionId ?? null,
     recordedAt: now,
     bpSystolic: input.bpSystolic,
     bpDiastolic: input.bpDiastolic,
@@ -212,8 +215,8 @@ export async function recordVitals(input: {
     weightKg: input.weightKg,
     spo2: input.spo2,
     bmi: bmi === null ? null : Math.round(bmi * 10) / 10,
-    painScore: null,
-    notes: null,
+    painScore: input.painScore ?? null,
+    notes: input.notes?.trim() || null,
     recordedBy: userID,
     revision: 1,
     serverRev: 0,
