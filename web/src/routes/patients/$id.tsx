@@ -5,6 +5,8 @@ import { ArrowLeft } from 'lucide-react';
 import { Route as rootRoute } from '@/routes/__root';
 import { db } from '@/db';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
+import { localWrite } from '@/db/write';
 import { startVisit } from '@/features/queue/write';
 import { useSession } from '@/features/auth/session';
 import { hasAnyRole } from '@/features/auth/roles';
@@ -25,7 +27,7 @@ import {
 } from '@/features/referrals/write';
 import { referralShareIsLocal, referralShareUrl } from '@/features/referrals/url';
 import { referralQrOptions } from '@/features/referrals/qr';
-import type { ReferralRow } from '@/db/types';
+import type { PatientRow, ReferralRow } from '@/db/types';
 import { formatMoney } from '@/features/billing/write';
 
 /**
@@ -81,6 +83,33 @@ function PatientProfilePage() {
     [id],
     null,
   );
+  const household = useLiveQuery(
+    () => (patient?.householdId ? db.households.get(patient.householdId) : undefined),
+    [patient?.householdId],
+  );
+  const households = useLiveQuery(
+    () => db.households.orderBy('familyName').toArray(),
+    [],
+    [],
+  );
+  const canManageHousehold = hasAnyRole(roles, ['front_desk', 'admin']);
+
+  const changeHousehold = async (nextHouseholdId: string) => {
+    if (!patient) return;
+    try {
+      await localWrite<PatientRow>('patients', {
+        ...patient,
+        householdId: nextHouseholdId || null,
+      });
+      toast.success(
+        nextHouseholdId
+          ? 'Patient linked to household.'
+          : 'Patient removed from the household.',
+      );
+    } catch (error) {
+      toast.error(humanError(error, 'Could not update the household.'));
+    }
+  };
 
   if (patient === undefined) {
     return <p className="text-sm text-text-muted">Loading…</p>;
@@ -156,6 +185,50 @@ function PatientProfilePage() {
             </div>
           ))}
         </dl>
+      </section>
+
+      <section className="rounded-lg border border-border/80 bg-surface shadow-card p-4">
+        <h2 className="text-sm font-medium text-text">Household</h2>
+        {household ? (
+          <p className="mt-1 text-sm text-text-subtle">
+            <Link
+              to="/households/$id"
+              params={{ id: household.id }}
+              className="font-medium text-primary hover:underline"
+            >
+              {household.familyName} family
+            </Link>{' '}
+            · <span className="font-mono text-xs">{household.familyNumber}</span>
+            {household.headPatientId === patient.id ? ' · Head of household' : ''}
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-text-muted">
+            Not linked to a household.{' '}
+            {canManageHousehold
+              ? 'Choose a household below to link this patient.'
+              : 'A front-desk user can link this patient to a family.'}
+          </p>
+        )}
+
+        {canManageHousehold ? (
+          <FormField label="Assign to household" className="mt-3 max-w-md">
+            {(field) => (
+              <select
+                id={field.id}
+                value={patient.householdId ?? ''}
+                onChange={(event) => void changeHousehold(event.target.value)}
+                className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 text-md text-text"
+              >
+                <option value="">Not in a household (independent patient)</option>
+                {households.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.familyName} · {option.familyNumber}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FormField>
+        ) : null}
       </section>
 
       {activeEncounter ? (

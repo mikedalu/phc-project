@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { createRoute, useNavigate, Link } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { AlertTriangle, ArrowLeft, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Route as rootRoute } from '@/routes/__root';
+import { db } from '@/db';
 import { requireAnyRole } from '@/features/auth/require-role';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,10 +36,16 @@ export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: '/patients/new',
   beforeLoad: () => requireAnyRole(['front_desk', 'nurse', 'doctor', 'admin']),
-  validateSearch: (search: Record<string, unknown>): { emergency?: boolean } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { emergency?: boolean; householdId?: string } => ({
     emergency:
       search.emergency === true || search.emergency === '1' || search.emergency === 'true'
         ? true
+        : undefined,
+    householdId:
+      typeof search.householdId === 'string' && search.householdId
+        ? search.householdId
         : undefined,
   }),
   component: NewPatientPage,
@@ -48,6 +56,7 @@ const schema = z
     firstName: z.string().trim().min(1, 'First name is required.'),
     middleName: z.string().trim().optional(),
     surname: z.string().trim().min(1, 'Surname is required.'),
+    householdId: z.string().optional(),
     gender: z.enum(['male', 'female', 'other', 'unknown']),
     ageMode: z.enum(['dob', 'age']),
     dateOfBirth: z.string().optional(),
@@ -86,7 +95,12 @@ type Values = z.infer<typeof schema>;
 
 function NewPatientPage() {
   const navigate = useNavigate();
-  const { emergency = false } = Route.useSearch();
+  const { emergency = false, householdId: initialHouseholdId } = Route.useSearch();
+  const households = useLiveQuery(
+    () => db.households.orderBy('familyName').toArray(),
+    [],
+    [],
+  );
   const [saving, setSaving] = useState(false);
   const [duplicates, setDuplicates] = useState<PatientRow[] | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -103,6 +117,7 @@ function NewPatientPage() {
       firstName: '',
       middleName: '',
       surname: '',
+      householdId: initialHouseholdId ?? '',
       gender: 'female',
       ageMode: 'dob',
       dateOfBirth: '',
@@ -137,6 +152,7 @@ function NewPatientPage() {
         firstName: values.firstName,
         middleName: values.middleName || null,
         surname: values.surname,
+        householdId: values.householdId || null,
         gender: values.gender,
         dateOfBirth: values.ageMode === 'dob' ? values.dateOfBirth || null : null,
         ageYears: values.ageMode === 'age' && values.ageYears ? Number(values.ageYears) : null,
@@ -379,6 +395,27 @@ function NewPatientPage() {
               <option value="divorced">Divorced</option>
               <option value="widowed">Widowed</option>
               <option value="separated">Separated</option>
+            </select>
+          )}
+        </FormField>
+
+        <FormField
+          label="Household"
+          hint="Optional — links this patient to a family for billing"
+          className="sm:col-span-2"
+        >
+          {(field) => (
+            <select
+              {...register('householdId')}
+              id={field.id}
+              className="h-9 w-full rounded-md border border-border-strong bg-surface shadow-xs px-3 text-md text-text"
+            >
+              <option value="">Not in a household (independent patient)</option>
+              {households.map((household) => (
+                <option key={household.id} value={household.id}>
+                  {household.familyName} · {household.familyNumber}
+                </option>
+              ))}
             </select>
           )}
         </FormField>

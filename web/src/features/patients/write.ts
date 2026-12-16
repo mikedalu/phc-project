@@ -1,3 +1,4 @@
+import { db } from '@/db';
 import { localWrite, localWriteMany } from '@/db/write';
 import { newId, type PatientRow } from '@/db/types';
 import { useSession } from '@/features/auth/session';
@@ -17,6 +18,8 @@ export interface NewPatientInput {
   firstName: string;
   middleName: string | null;
   surname: string;
+  /** Links the patient to an existing household. NULL = independent patient. */
+  householdId?: string | null;
   gender: 'male' | 'female' | 'other' | 'unknown';
   /** Exactly one of these is required. */
   dateOfBirth: string | null; // YYYY-MM-DD
@@ -83,13 +86,18 @@ export async function registerPatient(input: NewPatientInput): Promise<PatientRo
     throw new Error('Your role cannot register a patient.');
   }
 
+  if (input.householdId) {
+    const household = await db.households.get(input.householdId);
+    if (!household) throw new Error('That household is not on this device.');
+  }
+
   const derived = deriveAge(input);
   const now = new Date().toISOString();
 
   const row: PatientRow = {
     id: newId(),
     patientNumber: input.hospitalNumber || (await nextPatientNumber()),
-    householdId: null,
+    householdId: input.householdId ?? null,
     firstName: input.firstName.trim(),
     middleName: input.middleName?.trim() || null,
     surname: input.surname.trim(),

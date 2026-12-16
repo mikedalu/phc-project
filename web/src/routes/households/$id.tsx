@@ -1,8 +1,10 @@
 import { createRoute, Link } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, Crown } from 'lucide-react';
+import { ArrowLeft, Crown, UserPlus } from 'lucide-react';
 import { Route as rootRoute } from '@/routes/__root';
 import { db } from '@/db';
+import { useSession } from '@/features/auth/session';
+import { hasAnyRole } from '@/features/auth/roles';
 import { formatMoney } from '@/features/billing/write';
 
 /**
@@ -20,6 +22,8 @@ export const Route = createRoute({
 
 function HouseholdPage() {
   const { id } = Route.useParams();
+  const roles = useSession((s) => s.user?.roles ?? []);
+  const canManageMembers = hasAnyRole(roles, ['front_desk', 'admin']);
 
   const household = useLiveQuery(() => db.households.get(id), [id]);
   const members = useLiveQuery(
@@ -86,15 +90,27 @@ function HouseholdPage() {
             <p className="text-sm text-text-subtle">{household.address}</p>
           ) : null}
         </div>
-        <span
-          className={
-            household.syncState === 'synced'
-              ? 'rounded-xs bg-success-soft px-2 py-0.5 text-xs font-medium text-success-fg'
-              : 'rounded-xs bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-fg'
-          }
-        >
-          {household.syncState === 'synced' ? 'Synced to server' : 'Saved on this device'}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {canManageMembers ? (
+            <Link
+              to="/patients/new"
+              search={{ householdId: id }}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 text-sm font-medium text-text shadow-xs transition-colors hover:bg-surface-sunken"
+            >
+              <UserPlus aria-hidden="true" className="size-4" />
+              Add member
+            </Link>
+          ) : null}
+          <span
+            className={
+              household.syncState === 'synced'
+                ? 'rounded-xs bg-success-soft px-2 py-0.5 text-xs font-medium text-success-fg'
+                : 'rounded-xs bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary-fg'
+            }
+          >
+            {household.syncState === 'synced' ? 'Synced to server' : 'Saved on this device'}
+          </span>
+        </div>
       </header>
 
       <section className="overflow-x-auto rounded-lg border border-border/80 bg-surface shadow-card">
