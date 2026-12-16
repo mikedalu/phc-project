@@ -38,6 +38,7 @@ function LabWorklistPage() {
   const patients = useLiveQuery(() => db.patients.toArray(), [], []);
   const results = useLiveQuery(() => db.lab_results.toArray(), [], []);
   const invoices = useLiveQuery(() => db.invoices.toArray(), [], []);
+  const encounters = useLiveQuery(() => db.encounters.toArray(), [], []);
 
   const nameFor = (id: string) => {
     const p = patients.find((x) => x.id === id);
@@ -49,11 +50,32 @@ function LabWorklistPage() {
   };
   const resultsFor = (orderId: string) => results.filter((r) => r.labOrderId === orderId);
 
-  const toCollect = orders
+  const encounterById = new Map(encounters.map((encounter) => [encounter.id, encounter]));
+  const visitIsClosed = (order: LabOrderRow) => {
+    const encounter = encounterById.get(order.encounterId);
+    return !encounter || encounter.status !== 'active' || encounter.workflowStage === 'closed';
+  };
+
+  // Newest first (after priority). Dexie returns rows in primary-key order, and
+  // a v7 UUID sorts by creation time — so the OLDEST order was on top. A clinic
+  // carried 12 stale orders from closed visits above the one just ordered, and
+  // it was far too easy to work the wrong one; the doctor then saw no result on
+  // the visit they were looking at.
+  const recentFirst = (a: LabOrderRow, b: LabOrderRow) =>
+    b.orderedAt.localeCompare(a.orderedAt);
+  const byPriorityThenNewest = (a: LabOrderRow, b: LabOrderRow) =>
+    priorityRank(b.priority) - priorityRank(a.priority) || recentFirst(a, b);
+
+  const open = orders.filter((o) => o.status === 'ordered' || o.status === 'collected');
+  const activeOrders = open.filter((o) => !visitIsClosed(o));
+  const toCollect = activeOrders
     .filter((o) => o.status === 'ordered')
-    .sort((a, b) => priorityRank(b.priority) - priorityRank(a.priority));
-  const toResult = orders.filter((o) => o.status === 'collected');
-  const done = orders.filter((o) => o.status === 'resulted');
+    .sort(byPriorityThenNewest);
+  const toResult = activeOrders.filter((o) => o.status === 'collected').sort(recentFirst);
+  const stale = open.filter(visitIsClosed).sort(recentFirst);
+  const done = orders
+    .filter((o) => o.status === 'resulted')
+    .sort((a, b) => (b.completedAt ?? b.orderedAt).localeCompare(a.completedAt ?? a.orderedAt));
 
   return (
     <div className="space-y-6">
@@ -114,6 +136,36 @@ function LabWorklistPage() {
         </section>
       </div>
 
+      {stale.length > 0 ? (
+        <section className="rounded-lg border border-warning/30 bg-warning-soft/30 shadow-card">
+          <details>
+            <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-warning-fg">
+              Orders from closed visits ({stale.length}) — kept out of the active worklist
+            </summary>
+            <p className="px-4 pb-2 text-xs text-text-subtle">
+              These visits closed before the test was collected. They sat at the top of the
+              worklist and were easy to mistake for a current order. Cancel any you no longer
+              need; a new test needs a new visit.
+            </p>
+            <div className="space-y-2 border-t border-border/60 p-2">
+              {stale.slice(0, 100).map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  patientName={nameFor(order.patientId)}
+                  orderResults={resultsFor(order.id)}
+                  invoiceStatus={invoiceStatusFor(order)}
+                  canCollect={canCollect}
+                  canResult={canResult}
+                  canCancel={canCancel}
+                  archived
+                />
+              ))}
+            </div>
+          </details>
+        </section>
+      ) : null}
+
       <section className="rounded-lg border border-border/80 bg-surface shadow-card">
         <h2 className="border-b border-border/70 px-4 py-3 text-sm font-semibold text-text">
           Reported ({done.length})
@@ -130,8 +182,13 @@ function LabWorklistPage() {
                 className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2"
               >
                 <div>
-                  <p className="text-sm text-text">{order.testName}</p>
-                  <p className="font-mono text-xs text-text-muted">{order.orderNumber}</p>
+                  <p className="text-sm text-text">
+                    {order.testName} · {nameFor(order.patientId)}
+                  </p>
+                  <p className="font-mono text-xs text-text-muted">
+                    {order.orderNumber} ·{' '}
+                    {new Date(order.completedAt ?? order.orderedAt).toLocaleDateString()}
+                  </p>
                 </div>
                 <p className="text-xs text-text-subtle">
                   {orderResults.length} parameter
@@ -166,6 +223,7 @@ function OrderCard({
   canCollect,
   canResult,
   canCancel,
+  archived = false,
 }: {
   order: LabOrderRow;
   patientName: string;
@@ -174,6 +232,7 @@ function OrderCard({
   canCollect: boolean;
   canResult: boolean;
   canCancel: boolean;
+  archived?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [showResult, setShowResult] = useState(false);
@@ -233,7 +292,10 @@ function OrderCard({
             {patientName}
           </Link>
           <p className="text-sm text-text">{order.testName}</p>
-          <p className="font-mono text-xs text-text-muted">{order.orderNumber}</p>
+          <p className="font-mono text-xs text-text-muted">
+            {order.orderNumber} · ordered {new Date(order.orderedAt).toLocaleString()}
+          </p>
+          {archived ? <p className="text-xs text-warning-fg">Visit closed</p> : null}
         </div>
         <div className="flex flex-wrap justify-end gap-1">
           {order.priority !== 'routine' ? (
@@ -268,13 +330,18 @@ function OrderCard({
         <ResultForm order={order} onDone={() => setShowResult(false)} />
       ) : (
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {order.status === 'ordered' && canCollect ? (
+          {archived ? (
+            <p className="text-xs text-text-muted">
+              This visit is closed. Start a new visit to process this test.
+            </p>
+          ) : null}
+          {!archived && order.status === 'ordered' && canCollect ? (
             <Button size="sm" onClick={() => void collect()} disabled={busy}>
               {busy ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : null}
               Collect specimen
             </Button>
           ) : null}
-          {order.status === 'collected' && canResult ? (
+          {!archived && order.status === 'collected' && canResult ? (
             <Button
               size="sm"
               variant={orderResults.length > 0 ? 'secondary' : 'primary'}
@@ -284,7 +351,7 @@ function OrderCard({
               <ArrowRight aria-hidden="true" className="size-3.5" />
             </Button>
           ) : null}
-          {order.status === 'collected' && orderResults.length > 0 && canResult ? (
+          {!archived && order.status === 'collected' && orderResults.length > 0 && canResult ? (
             <Button size="sm" onClick={() => void complete()} disabled={busy}>
               {busy ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : null}
               Complete result
@@ -295,10 +362,10 @@ function OrderCard({
               Cancel order
             </Button>
           ) : null}
-          {!canCollect && order.status === 'ordered' ? (
+          {!archived && !canCollect && order.status === 'ordered' ? (
             <p className="text-xs text-text-muted">Awaiting laboratory collection.</p>
           ) : null}
-          {!canResult && order.status === 'collected' ? (
+          {!archived && !canResult && order.status === 'collected' ? (
             <p className="text-xs text-text-muted">Awaiting laboratory result.</p>
           ) : null}
         </div>

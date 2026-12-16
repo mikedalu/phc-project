@@ -96,6 +96,16 @@ export async function runSync(): Promise<void> {
     } while (queued);
 
     setEngineState({ syncing: false, lastError: null, lastSyncAt: Date.now() });
+  } catch (error) {
+    // A timeout rejects withTimeout(), and runOnce now lets its failures out.
+    // Catching here is what turns either into the visible `error` state and
+    // releases single-flight. Previously the rejection escaped and the UI stayed
+    // "Syncing…" for ever.
+    setEngineState({
+      syncing: false,
+      lastError: error instanceof Error ? error.message : String(error),
+      lastSyncAt: Date.now(),
+    });
   } finally {
     running = false;
   }
@@ -182,22 +192,35 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 }
 
 async function runOnce(): Promise<void> {
-  try {
-    // A device with NO cursor has never synced. Fill it from SNAPSHOTS, not from
-    // `pull?since=0`: the pull has to stream the whole change log plus every row
-    // in one response, which on a cold Neon outlasts the client's timeout — and
-    // the device then sits there looking empty with nothing to press.
-    if (!(await db.syncMeta.get('pullCursor'))) {
-      await bootstrapFromScratch();
-    }
+  // A device with NO cursor has never synced. Fill it from SNAPSHOTS, not from
+  // `pull?since=0`: the pull has to stream the whole change log plus every row
+  // in one response, which on a cold Neon outlasts the client's timeout — and
+  // the device then sits there looking empty with nothing to press.
+  if (!(await db.syncMeta.get('pullCursor'))) {
+    await bootstrapFromScratch();
+  }
 
-    // Push first, ALWAYS. Pulling first would apply server rows over local
-    // pending edits that have not been sent yet, which then lose for no reason.
+  let firstError: unknown = null;
+
+  // Push first, ALWAYS. Pulling first would apply server rows over local
+  // pending edits that have not been sent yet, which then lose for no reason.
+  try {
     for (let round = 0; round < 5; round += 1) {
       const more = await pushOnce();
       if (!more) break;
     }
+  } catch (error) {
+    firstError = error;
+  }
 
+  // Pull EVEN IF the push failed.
+  //
+  // A device whose own outbox has one failing batch used to skip the pull for
+  // the same run, so a doctor with any stuck write stopped receiving everyone
+  // else's work — including lab results the bench had just sent back. Pulling is
+  // safe after a failed push: the puller skips any row this device still has
+  // queued locally, and LWW resolves the rest.
+  try {
     for (let round = 0; round < 20; round += 1) {
       const outcome = await pullOnce();
       if (outcome.needsResync) {
@@ -207,13 +230,10 @@ async function runOnce(): Promise<void> {
       if (!outcome.hasMore) break;
     }
   } catch (error) {
-    // A background loop must not throw an unhandled rejection; the indicator is
-    // where the user learns about it.
-    setEngineState({
-      syncing: false,
-      lastError: error instanceof Error ? error.message : String(error),
-    });
+    if (firstError === null) firstError = error;
   }
+
+  if (firstError !== null) throw firstError;
 }
 
 /**

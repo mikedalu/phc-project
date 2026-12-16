@@ -101,6 +101,44 @@ export async function resetPendingBackoff(): Promise<void> {
 }
 
 /**
+ * Re-queues operations that were parked as `failed`.
+ *
+ * `rejected` is permanent on purpose — retrying bad data for ever is how a
+ * device hammers the server. But the reason can be a server-side condition that
+ * was later fixed (a missing migration that made the scope refuse a role, for
+ * example). Without an explicit retry those records stay on this device only
+ * while the lab reports them as done, and the doctor never receives them.
+ *
+ * The user triggers this deliberately after fixing the cause. Re-sending an
+ * operation the server still refuses just parks it again, idempotently.
+ */
+export async function retryFailedOperations(): Promise<number> {
+  const failed = await db.outbox.where('status').equals('failed').toArray();
+  if (failed.length === 0) return 0;
+
+  await db.transaction('rw', [...syncedTableHandles(), db.outbox], async () => {
+    for (const entry of failed) {
+      await db.outbox.update(entry.id, {
+        status: 'pending',
+        attempts: 0,
+        lastError: null,
+        nextAttemptAt: 0,
+      });
+
+      // Put the row back behind the outbox so the puller does not overwrite it
+      // with the server's older copy while the retry is in flight.
+      const handle = rowHandle(entry.entityTable);
+      if (handle) {
+        const row = await handle.get(entry.rowId);
+        if (row) await handle.put({ ...row, syncState: 'pending' });
+      }
+    }
+  });
+
+  return failed.length;
+}
+
+/**
  * Drains one batch. Returns true when there may be more work.
  *
  * Never throws for a network failure: the caller is a background loop, and an

@@ -13,6 +13,22 @@ import { advanceOnEvent } from '@/features/queue/write';
  * lab_orders is LWW and lab_results is append-only.
  */
 
+/**
+ * An order can only be worked while its visit is open.
+ *
+ * The worklist used to show every historic `ordered` row, including orders from
+ * visits closed weeks ago, at the TOP (primary-key order is creation order), so
+ * a fresh order sat at the bottom and a result could be entered against an old
+ * visit for a different patient. The doctor then saw nothing on the current visit.
+ */
+async function requireOpenVisit(order: LabOrderRow): Promise<void> {
+  const encounter = await db.encounters.get(order.encounterId);
+  if (!encounter) throw new Error('The visit for this order is not on this device.');
+  if (encounter.status !== 'active' || encounter.workflowStage === 'closed') {
+    throw new Error('This visit is closed. A new visit is needed to process this test.');
+  }
+}
+
 /** Marks a specimen as taken and moves the order to `collected`. */
 export async function collectOrder(orderId: string): Promise<void> {
   const userID = useSession.getState().user?.userId;
@@ -24,6 +40,7 @@ export async function collectOrder(orderId: string): Promise<void> {
 
   const order = await db.lab_orders.get(orderId);
   if (!order) throw new Error('That order is not on this device.');
+  await requireOpenVisit(order);
 
   // The same guard the server applies: a result against a specimen nobody took
   // is a data-entry fiction, so the door closes here too.
@@ -63,6 +80,7 @@ export async function recordResult(input: {
 
   const order = await db.lab_orders.get(input.orderId);
   if (!order) throw new Error('That order is not on this device.');
+  await requireOpenVisit(order);
   if (order.status !== 'collected' && order.status !== 'resulted') {
     throw new Error(`Results need a collected specimen; this order is ${order.status}.`);
   }
@@ -112,6 +130,7 @@ export async function completeOrder(orderId: string): Promise<void> {
 
   const order = await db.lab_orders.get(orderId);
   if (!order) throw new Error('That order is not on this device.');
+  await requireOpenVisit(order);
   if (order.status === 'resulted') return;
   if (order.status !== 'collected') {
     throw new Error(`Only a collected specimen can be completed; this order is ${order.status}.`);
